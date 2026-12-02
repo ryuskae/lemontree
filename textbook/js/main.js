@@ -970,21 +970,32 @@ function exportCard(list, books, fromStr, toStr, who) {
   const paintLink = () => linkBox.replaceChildren(link ? h('a', { href: link, target: '_blank', rel: 'noopener' }, '시트 열기') : '');
   paintLink();
   const note = h('p', { class: 'muted small' }, '');
+  // 오류 문구는 잠깐 뜨고 사라지지 않도록 버튼 아래에 남겨 둔다
+  const fail = (step, e) => {
+    const msg = `${step}에서 멈췄어요: ${e?.message || e}`;
+    note.className = 'notice warn small'; note.textContent = msg;
+    console.error(step, e);
+    toast(msg, 'bad');
+  };
   const sheetBtn = h('button', { class: 'btn primary', onclick: async () => {
+    note.className = 'muted small'; note.textContent = '';
     let token;
     // 구글 확인 창(팝업)이 막히지 않도록 다른 일보다 먼저 연다
-    try { token = await store.googleDriveToken(); } catch (e) { return toast(e.message, 'bad'); }
+    try { token = await store.googleDriveToken(); } catch (e) { return fail('구글 계정 확인', e); }
     busy(sheetBtn, true, '보내는 중…');
+    let step = '기록 읽기';
     try {
       const [all, allBooks] = await Promise.all([store.listSessions(0, Date.now() + 86400000, 20000), store.listBooks()]);
+      step = '표 만들기';
       const table = exportTable(all, allBooks);
+      step = '구글 시트로 보내기';
       const r = await sendToSheet(token, toCsv(table));
       link = r.webViewLink || `https://docs.google.com/spreadsheets/d/${r.id}`;
       try { localStorage.setItem(SHEET_LINK, link); } catch { /* 저장 안 됨 */ }
       paintLink();
       note.textContent = `${ymdhm(Date.now())}에 기록 ${table.length - 1}줄을 보냈어요.`;
       toast(r.created ? '구글 드라이브에 새 시트를 만들어 기록을 보냈어요.' : '구글 시트를 최신 기록으로 바꿨어요.', 'good');
-    } catch (e) { toast(e.message, 'bad'); } finally { busy(sheetBtn, false); }
+    } catch (e) { fail(step, e); } finally { busy(sheetBtn, false); }
   } }, '구글 시트로 보내기');
   const csvBtn = h('button', { class: 'btn', onclick: () => {
     const table = exportTable(list, books);

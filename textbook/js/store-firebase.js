@@ -9,7 +9,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, writeBatch,
-  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit,
+  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, startAfter,
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { config } from './config.js';
@@ -344,8 +344,20 @@ export async function startSession(data) {
 }
 export async function updateSession(id, patch) { await updateDoc(doc(db, 'sessions', id), patch).catch(() => {}); }
 export async function listSessions(from, to = Date.now() + 86400000, max = 3000) {
-  const snap = await getDocs(query(collection(db, 'sessions'), where('start', '>=', from), where('start', '<', to), orderBy('start', 'desc'), limit(max)));
-  return snap.docs.map(plain);
+  // 한 번에 1000개씩 나눠 읽는다 (한 번에 너무 많이 읽으면 거절될 수 있다)
+  const out = [];
+  let last = null;
+  while (out.length < max) {
+    const parts = [collection(db, 'sessions'), where('start', '>=', from), where('start', '<', to), orderBy('start', 'desc')];
+    if (last) parts.push(startAfter(last));
+    const want = Math.min(1000, max - out.length);
+    parts.push(limit(want));
+    const snap = await getDocs(query(...parts));
+    out.push(...snap.docs.map(plain));
+    if (snap.docs.length < want) break;
+    last = snap.docs[snap.docs.length - 1];
+  }
+  return out;
 }
 
 // 좋아요: likes/{학생__교재__곡}
