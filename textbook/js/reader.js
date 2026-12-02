@@ -928,7 +928,7 @@ export async function openReader(root, opts) {
   }
   async function flush(final) {
     if (!tracking) return;
-    if (sessionId) await store.updateSession(sessionId, { seconds, minPage, maxPage, pagesSeen: seen.size, end: Date.now() }).catch(() => {});
+    if (sessionId) await store.updateSession(sessionId, { seconds, minPage, maxPage, pagesSeen: seen.size, pages: [...seen].sort((a, b) => a - b), end: Date.now() }).catch(() => {});
     if (page !== lastSavedPage || final) { lastSavedPage = page; await store.saveLastPage(opts.studentId, book.id, page, makeBookmark(book, page, n)).catch(() => {}); }
     dirty = false;
   }

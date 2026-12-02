@@ -560,3 +560,7 @@ button, .tool, .seg, input[type=range] { touch-action: manipulation; }
 }
 .reader.full .r-fullexit .ic { width: 28px; height: 28px; }
 .reader.full .r-fullexit:active { background: rgba(20,20,20,.85); }
+
+/* 기록: 마지막 접속 옆 장소 배지, 본 쪽(곡 이름과 쪽) */
+.seen-cell { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pages-cell { min-width: 160px; max-width: 320px; line-height: 1.4; }

@@ -156,3 +156,100 @@ export const likeId = (sid, bookId, song) => `${sid}__${bookId}__${Array.from(ne
 
 // 곡 정보 문서 id: 교재 id + 곡 이름(16진수)
 export const songInfoId = (bookId, song) => `${bookId}__${Array.from(new TextEncoder().encode(song)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 600)}`;
+
+// ---------- 연습 기록 표시 ----------
+// 기록 종류: kind 'read' = 교재를 연 기록(연습 시간 포함), kind 'visit' = 앱에 접속한 기록(학생 홈이 열린 때)
+
+// 쪽 번호 목록을 "1–2, 4"처럼 줄인다
+function compactPages(nums) {
+  const s = [...new Set(nums)].sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < s.length; i++) {
+    let j = i;
+    while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
+    out.push(i === j ? `${s[i]}` : `${s[i]}–${s[j]}`);
+    i = j;
+  }
+  return out.join(', ');
+}
+
+// 한 기록에서 본 쪽들을 곡(목차) 이름과 곡 안의 쪽으로: ["할아버지의 낡은 시계 1–2/4쪽", "연습곡 3"]
+// 예전 기록은 본 쪽 목록(pages) 없이 처음·마지막 쪽만 있어서 그 사이 쪽을 모두 본 것으로 계산한다
+export function pageGroups(s, book) {
+  let pages = Array.isArray(s.pages) && s.pages.length ? s.pages : [];
+  if (!pages.length && s.minPage) for (let p = s.minPage; p <= (s.maxPage || s.minPage); p++) pages.push(p);
+  if (!pages.length) return [];
+  if (!book || !(book.toc || []).length) return [`${compactPages(pages)}쪽`];
+  const songs = new Map();
+  const loose = [];
+  for (const p of [...new Set(pages)].sort((a, b) => a - b)) {
+    const g = songAt(book, p, book.numPages);
+    if (!g) { loose.push(p); continue; }
+    if (!songs.has(g.title)) songs.set(g.title, { span: g.span, idx: [] });
+    songs.get(g.title).idx.push(g.index);
+  }
+  const out = [];
+  if (loose.length) out.push(`${compactPages(loose)}쪽`);
+  for (const [title, v] of songs) out.push(v.span > 1 ? `${title} ${compactPages(v.idx)}/${v.span}쪽` : title);
+  return out;
+}
+
+// 표에 보일 기록 줄: 교재를 연 기록 + 교재를 하나도 열지 않은 접속(연습 0분)
+// sessions는 최신순이어야 한다
+export function practiceRows(sessions) {
+  const reads = sessions.filter((s) => s.kind !== 'visit');
+  const out = [...reads];
+  const bySid = new Map();
+  for (const s of sessions) { if (!bySid.has(s.sid)) bySid.set(s.sid, []); bySid.get(s.sid).push(s); }
+  for (const list of bySid.values()) {
+    const visits = list.filter((s) => s.kind === 'visit').sort((a, b) => a.start - b.start);
+    visits.forEach((v, i) => {
+      const next = visits[i + 1]?.start ?? Infinity;
+      const used = list.some((s) => s.kind !== 'visit' && s.start >= v.start && s.start < next);
+      if (!used) out.push(v);
+    });
+  }
+  return out.sort((a, b) => b.start - a.start);
+}
+
+// 학생의 마지막 접속: 장소와 그 접속에서 연습한 시간
+// lastSeen은 학생 문서의 마지막 접속 시각 (접속 기록이 없던 예전 자료를 해석할 때 쓴다)
+export function lastVisit(sessions, sid, lastSeen) {
+  const mine = sessions.filter((s) => s.sid === sid);
+  const v = mine.find((s) => s.kind === 'visit');
+  const r = mine.find((s) => s.kind !== 'visit');
+  if (v) {
+    const seconds = mine.filter((s) => s.kind !== 'visit' && s.start >= v.start).reduce((a, s) => a + (s.seconds || 0), 0);
+    return { at: v.start, mode: v.mode || null, seconds };
+  }
+  if (r) {
+    // 접속 기록이 생기기 전의 자료: 마지막 연습 기록이 마지막 접속과 가까우면 그 기록을 쓴다
+    const end = r.start + (r.seconds || 0) * 1000;
+    if (!lastSeen || lastSeen - end < 30 * 60 * 1000) return { at: r.start, mode: r.mode || null, seconds: r.seconds || 0 };
+    return { at: lastSeen, mode: null, seconds: 0 };
+  }
+  return null;
+}
+
+// 날짜와 시각: "2026-12-02 19:04"
+export const ymdhm = (ms) => { const d = new Date(ms); return `${ymd(ms)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+// 내보내기용 표 (머리줄 포함). 기록 줄마다 학생, 접속 시간, 장소, 교재, 연습한 쪽, 연습 시간(분)
+export function exportTable(sessions, books) {
+  const byId = new Map((books || []).map((b) => [b.id, b]));
+  const head = ['학생', '접속 시간', '장소', '교재', '연습한 쪽 (곡과 쪽)', '연습 시간(분)'];
+  const rows = practiceRows(sessions).map((s) => [
+    s.name || '',
+    ymdhm(s.start),
+    s.mode === 'academy' ? '학원' : s.mode === 'home' ? '집' : '',
+    s.kind === 'visit' ? '' : (s.bookTitle || ''),
+    s.kind === 'visit' ? '교재를 열지 않음' : pageGroups(s, byId.get(s.bookId)).join(', '),
+    Math.round((s.seconds || 0) / 60),
+  ]);
+  return [head, ...rows];
+}
+
+export function toCsv(table) {
+  const cell = (v) => { const t = String(v ?? ''); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  return table.map((r) => r.map(cell).join(',')).join('\r\n');
+}

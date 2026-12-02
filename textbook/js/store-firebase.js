@@ -4,7 +4,7 @@
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut, updatePassword,
+  signInWithPopup, signInWithRedirect, reauthenticateWithPopup, GoogleAuthProvider, signOut, updatePassword,
   setPersistence, inMemoryPersistence,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
@@ -343,8 +343,8 @@ export async function startSession(data) {
   return ref.id;
 }
 export async function updateSession(id, patch) { await updateDoc(doc(db, 'sessions', id), patch).catch(() => {}); }
-export async function listSessions(from, to = Date.now() + 86400000) {
-  const snap = await getDocs(query(collection(db, 'sessions'), where('start', '>=', from), where('start', '<', to), orderBy('start', 'desc'), limit(3000)));
+export async function listSessions(from, to = Date.now() + 86400000, max = 3000) {
+  const snap = await getDocs(query(collection(db, 'sessions'), where('start', '>=', from), where('start', '<', to), orderBy('start', 'desc'), limit(max)));
   return snap.docs.map(plain);
 }
 
@@ -411,4 +411,27 @@ export async function renameSongInfo(book, from, to) {
   batch.update(doc(db, 'books', book.id), { infoSongs });
   await withTimeout(batch.commit(), 30000);
   return infoSongs;
+}
+
+// 구글 시트로 보내기: 선생님 구글 계정에 '이 앱이 만든 파일만' 다루는 권한(drive.file)을 받아 온다.
+// 팝업을 막지 않도록 버튼을 누른 직후, 다른 기다림 없이 바로 불러야 한다. 받은 열쇠는 약 1시간 쓸 수 있다.
+let sheetToken = null;
+export async function googleDriveToken() {
+  if (sheetToken && sheetToken.exp > Date.now()) return sheetToken.token;
+  if (!auth.currentUser || session?.role !== 'admin') throw new Error('선생님 계정으로 로그인한 상태에서만 보낼 수 있어요.');
+  const provider = new GoogleAuthProvider();
+  provider.addScope('https://www.googleapis.com/auth/drive.file');
+  let res;
+  try {
+    res = await reauthenticateWithPopup(auth.currentUser, provider);
+  } catch (e) {
+    if (e.code === 'auth/popup-blocked') throw new Error('팝업이 막혔어요. 브라우저에서 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.');
+    if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') throw new Error('구글 계정 확인 창이 닫혀서 보내지 않았어요.');
+    if (e.code === 'auth/user-mismatch') throw new Error('관리자로 로그인한 구글 계정을 골라 주세요.');
+    throw e;
+  }
+  const cred = GoogleAuthProvider.credentialFromResult(res);
+  if (!cred?.accessToken) throw new Error('구글 드라이브 권한을 받지 못했어요.');
+  sheetToken = { token: cred.accessToken, exp: Date.now() + 50 * 60 * 1000 };
+  return sheetToken.token;
 }

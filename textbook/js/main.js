@@ -8,7 +8,9 @@ import { driveMeta, loadPdf, clearPdfCache } from './pdfsource.js';
 import {
   normName, normBirth, isValidBirth, sortToc, makeBookmark, parseDriveId, fmtDate, fmtMinutes,
   songAt, progressLabel, spotLabel, lastSpot, byOrder, dayStart, ymd,
+  pageGroups, practiceRows, lastVisit, exportTable, toCsv, ymdhm,
 } from './core.js';
+import { sendToSheet, downloadCsv } from './sheetexport.js';
 
 const app = $('#app');
 let store;
@@ -117,7 +119,7 @@ function studentLoginForm(submit) {
 }
 
 function viewLogin() {
-  const form = studentLoginForm(async (n, b) => { session = await store.loginStudent(n, b); nav('#/'); });
+  const form = studentLoginForm(async (n, b) => { session = await store.loginStudent(n, b); writeVisit(null); nav('#/'); });
 
   // 관리 주소(?manage)로 열었을 때만 선생님 로그인과 학원 태블릿 등록이 보인다
   const panel = isManageUrl()
@@ -192,7 +194,7 @@ const brand = (text) => h('div', { class: 'brand' }, logo('sm'), h('span', null,
 // 학생 이름 목록은 보여 주지 않고, 집에서처럼 이름과 생일을 넣어야 들어간다
 // 등록 해제와 선생님 로그인은 관리 주소(?manage)에서만 보인다
 function viewKiosk() {
-  const form = studentLoginForm(async (n, b) => { const id = await store.verifyStudent(n, b); nav(`#/k/${id}`); });
+  const form = studentLoginForm(async (n, b) => { const id = await store.verifyStudent(n, b); writeVisit(null); nav(`#/k/${id}`); });
   shell(h('main', { class: 'login' },
     h('section', { class: 'login-hero' },
       h('div', { class: 'hero-logo' }, logo()),
@@ -218,6 +220,29 @@ function viewKioskManage() {
       h('p', { class: 'hint' }, `앱 버전 · ${APP_VERSION}`)))));
 }
 
+// ---------------- 접속 기록 ----------------
+// 학생이 앱에 들어올 때마다 '접속' 기록(kind 'visit')을 하나 남긴다. 교재를 열지 않고 나가면 연습 0분인 접속으로 보인다.
+// 같은 접속으로 보는 범위: 같은 학생이 로그인한 채로 앱을 쓰는 동안. 앱을 30분 넘게 내려 두었다가 다시 열면 새 접속이다.
+// (새로고침해도 이어지도록 sessionStorage에 적어 둔다. 설치한 앱을 완전히 껐다 켜면 새 접속이다)
+const VISIT_KEY = 'lt-visit';
+const VISIT_GAP = 30 * 60 * 1000;
+function readVisit() { try { return JSON.parse(sessionStorage.getItem(VISIT_KEY) || 'null'); } catch { return null; } }
+function writeVisit(v) { try { if (v) sessionStorage.setItem(VISIT_KEY, JSON.stringify(v)); else sessionStorage.removeItem(VISIT_KEY); } catch { /* 저장 안 되는 브라우저 */ } }
+function noteVisit(sid, name, role) {
+  if (!sid || (role !== 'student' && role !== 'kiosk')) return;
+  const v = readVisit();
+  if (v && v.sid === sid) return;
+  writeVisit({ sid, at: Date.now() });
+  store.startSession({ sid, name: name || '', kind: 'visit', mode: role === 'kiosk' ? 'academy' : 'home' }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  const v = readVisit();
+  if (!v) return;
+  if (document.visibilityState === 'hidden') writeVisit({ ...v, hiddenAt: Date.now() });
+  else if (v.hiddenAt && Date.now() - v.hiddenAt > VISIT_GAP) writeVisit(null);
+  else if (v.hiddenAt) writeVisit({ sid: v.sid, at: v.at });
+});
+
 // ---------------- 학생 홈: 카테고리별 내 교재 ----------------
 async function viewStudentHome(sid, role) {
   shell(spinner());
@@ -230,7 +255,8 @@ async function viewStudentHome(sid, role) {
     return shell(h('p', { class: 'pad' }, '정보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'),
       h('div', { class: 'pad' }, h('button', { class: 'btn', onclick: () => (role === 'kiosk' ? nav('#/') : store.logout().then(() => nav('#/'))) }, '처음으로')));
   }
-  if (role === 'student') store.touchStudent(sid);
+  store.touchStudent(sid);
+  noteVisit(sid, st.name, role);
   const readHash = (bid) => (role === 'kiosk' ? `#/k/${sid}/read/${bid}` : `#/read/${bid}`);
   const tracks = st.tracks || {};
   const currentIds = new Set(Object.values(tracks));
@@ -295,6 +321,7 @@ async function viewRead({ bookId, sid, role }) {
       const [prog, myLikes] = await Promise.all([store.getProgress(sid), store.getMyLikes(sid).catch(() => [])]);
       entry = prog[bookId] || {};
       likes = myLikes;
+      noteVisit(sid, st.name, role);
     }
   } catch (e) {
     app.replaceChildren(h('div', { class: 'page' }, h('p', { class: 'pad' }, e.message || '교재를 열 수 없어요.'),
@@ -343,6 +370,7 @@ async function viewAdmin(parts) {
 }
 
 const sumSeconds = (sessions, sid) => sessions.filter((s) => s.sid === sid).reduce((a, s) => a + (s.seconds || 0), 0);
+const placeBadge = (mode) => (mode ? h('span', { class: 'badge ' + (mode === 'academy' ? 'plain' : 'at-home') }, mode === 'academy' ? '학원' : '집') : null);
 
 // 학생의 카테고리별 지금 교재와 마지막으로 본 곳을 한 줄로: "일렉기타 2권 · 연습곡 3"
 function trackLines(st, books, cats, prog) {
@@ -360,15 +388,17 @@ function trackLines(st, books, cats, prog) {
 
 async function adminStudents() {
   const [students, books, cats, allProg, sessions] = await Promise.all([
-    store.listStudents(), store.listBooks(), store.listCategories(), store.getAllProgress(), store.listSessions(Date.now() - 7 * 86400000)]);
+    store.listStudents(), store.listBooks(), store.listCategories(), store.getAllProgress(), store.listSessions(Date.now() - 90 * 86400000)]);
   students.sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'ko'));
   const rows = students.map((s) => {
-    const wk = sumSeconds(sessions, s.id);
+    // 마지막 접속의 장소와 그 접속에서 연습한 시간 (교재를 열지 않았으면 0분)
+    const last = lastVisit(sessions, s.id, s.lastSeen);
+    const sec = last ? last.seconds : 0;
     return h('tr', { class: s.active ? '' : 'inactive', onclick: () => nav(`#/admin/student/${s.id}`) },
       h('td', { class: 'strong' }, s.name, s.active ? '' : h('span', { class: 'pill' }, '중지')),
       h('td', null, trackLines(s, books, cats, allProg[s.id])),
-      h('td', { class: 'nowrap' }, fmtDate(s.lastSeen)),
-      h('td', { class: 'nowrap' }, wk ? fmtMinutes(wk) : h('span', { class: 'muted' }, '0분')),
+      h('td', { class: 'nowrap' }, h('span', { class: 'seen-cell' }, fmtDate(s.lastSeen || last?.at), placeBadge(last?.mode))),
+      h('td', { class: 'nowrap' }, sec ? fmtMinutes(sec) : h('span', { class: 'muted' }, '0분')),
       h('td', { class: 'chev' }, icon('chevron')));
   });
   adminShell('students',
@@ -377,7 +407,7 @@ async function adminStudents() {
     h('section', { class: 'card flush' },
       students.length
         ? h('div', { class: 'table-wrap' }, h('table', { class: 'table clickable' },
-          h('thead', null, h('tr', null, ['이름', '교재 · 마지막으로 본 곳', '마지막 접속', '최근 7일 연습', ''].map((t) => h('th', null, t)))),
+          h('thead', null, h('tr', null, ['이름', '교재 · 마지막으로 본 곳', '마지막 접속', '마지막 접속 때 연습', ''].map((t) => h('th', null, t)))),
           h('tbody', null, rows)))
         : h('p', { class: 'muted pad' }, '아직 학생이 없어요.')));
 }
@@ -484,7 +514,11 @@ async function adminStudent(id) {
           catch (err) { toast(err.message, 'bad'); } finally { busy(e.target, false); }
         } }, birthVal ? '변경' : '저장')),
       noBirth,
-      h('p', { class: 'muted small' }, `마지막 접속 ${fmtDate(st.lastSeen)} · 최근 30일 연습 ${fmtMinutes(sumSeconds(sessions, id))}`)),
+      (() => {
+        const last = lastVisit(sessions, id, st.lastSeen);
+        return h('p', { class: 'muted small seen-cell' }, `마지막 접속 ${fmtDate(st.lastSeen || last?.at)}`, placeBadge(last?.mode),
+          ` 그때 연습 ${fmtMinutes(last ? last.seconds : 0)} · 최근 30일 연습 ${fmtMinutes(sumSeconds(sessions, id))}`);
+      })()),
     h('section', { class: 'card' }, h('h3', null, '교재'),
       h('p', { class: 'muted small' }, '카테고리마다 지금 배우는 교재를 고르세요. 학생에게는 그 카테고리에서 지금 교재와 그 앞 교재가 모두 보여요. 학생이 교재를 닫으면 보던 쪽이 저장되어 다음에 그 쪽부터 열려요.'),
       editor.el, h('div', { class: 'row end' }, saveBtn)),
@@ -493,7 +527,7 @@ async function adminStudent(id) {
         h('strong', null, b.title), h('span', { class: 'muted' }, spotLabel(prog[b.id], b) || '아직 열어 보지 않았어요')))) : h('p', { class: 'muted' }, '없음')),
     h('section', { class: 'card' }, h('h3', null, `좋아요 ${myLikes.length}곡`),
       myLikes.length ? h('div', { class: 'chips' }, myLikes.map((l) => h('span', { class: 'chip heart' }, `♥ ${l.song}`))) : h('p', { class: 'muted' }, '아직 없어요.')),
-    h('section', { class: 'card' }, h('h3', null, '최근 30일 기록'), sessionTable(sessions.filter((s) => s.sid === id), false)));
+    h('section', { class: 'card' }, h('h3', null, '최근 30일 기록'), sessionTable(sessions.filter((s) => s.sid === id), false, books)));
 }
 
 // ---------------- 관리자: 교재와 카테고리 ----------------
@@ -826,17 +860,28 @@ async function adminBook(id) {
 }
 
 // ---------------- 관리자: 기록과 통계 ----------------
-function sessionTable(sessions, withName = true) {
-  if (!sessions.length) return h('p', { class: 'muted' }, '기록이 없어요.');
+// 기록 표: 교재를 연 기록마다 한 줄, 교재를 열지 않은 접속은 '교재를 열지 않음 · 0분'으로 한 줄
+// 본 쪽은 목차의 곡 이름과 곡 안의 쪽으로 보여 준다: "할아버지의 낡은 시계 1–2/4쪽"
+function sessionTable(sessions, withName = true, books = []) {
+  const rows = practiceRows(sessions);
+  if (!rows.length) return h('p', { class: 'muted' }, '기록이 없어요.');
+  const byId = new Map(books.map((b) => [b.id, b]));
+  const pagesCell = (s) => {
+    if (s.kind === 'visit') return h('td', { class: 'muted' }, '교재를 열지 않음');
+    const groups = pageGroups(s, byId.get(s.bookId));
+    if (!groups.length) return h('td', null, '-');
+    const shown = groups.slice(0, 3).join(', ') + (groups.length > 3 ? ` 외 ${groups.length - 3}곡` : '');
+    return h('td', { class: 'pages-cell', title: groups.join(', ') }, shown);
+  };
   return h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
     h('thead', null, h('tr', null, [withName ? '학생' : null, '날짜', '교재', '연습 시간', '본 쪽', '장소'].filter(Boolean).map((t) => h('th', null, t)))),
-    h('tbody', null, sessions.slice(0, 500).map((s) => h('tr', null,
+    h('tbody', null, rows.slice(0, 500).map((s) => h('tr', null,
       withName ? h('td', { class: 'strong' }, s.name || '-') : null,
       h('td', { class: 'nowrap' }, fmtDate(s.start)),
-      h('td', null, s.bookTitle || '-'),
+      h('td', null, s.kind === 'visit' ? '-' : (s.bookTitle || '-')),
       h('td', { class: 'nowrap' }, fmtMinutes(s.seconds)),
-      h('td', { class: 'nowrap' }, s.minPage ? (s.minPage === s.maxPage ? `${s.minPage}쪽` : `${s.minPage}–${s.maxPage}쪽`) : '-'),
-      h('td', null, h('span', { class: 'badge ' + (s.mode === 'academy' ? 'plain' : 'at-home') }, s.mode === 'academy' ? '학원' : '집')))))));
+      pagesCell(s),
+      h('td', null, placeBadge(s.mode) || '-'))))));
 }
 
 async function adminLogs() {
@@ -846,7 +891,9 @@ async function adminLogs() {
   const toStr = q.get('to') || today;
   const sid = q.get('sid') || '';
   const from = dayStart(fromStr), to = dayStart(toStr) + 86400000;
-  const [sessions, students, likes] = await Promise.all([store.listSessions(from, to), store.listStudents(), store.listLikes().catch(() => [])]);
+  const [allSessions, students, likes, books] = await Promise.all([store.listSessions(from, to), store.listStudents(), store.listLikes().catch(() => []), store.listBooks()]);
+  // 통계에는 교재를 연 기록만 쓴다 (접속 기록은 연습 시간이 0이라 표에만 보인다)
+  const sessions = allSessions.filter((s) => s.kind !== 'visit');
 
   const goRange = (f, t, s = sid) => nav(`#/admin/logs?from=${f}&to=${t}${s ? `&sid=${s}` : ''}`);
   const d = new Date();
@@ -864,7 +911,7 @@ async function adminLogs() {
     h('option', { value: '' }, '모든 학생'),
     students.sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => h('option', { value: s.id, selected: s.id === sid }, s.name)));
 
-  const list = sid ? sessions.filter((s) => s.sid === sid) : sessions;
+  const list = sid ? allSessions.filter((s) => s.sid === sid) : allSessions;
   const sum = {};
   for (const s of sessions) {
     sum[s.sid] = sum[s.sid] || { name: s.name, sec: 0, home: 0, n: 0 };
@@ -909,7 +956,44 @@ async function adminLogs() {
         h('div', { class: 'like-main' }, h('strong', null, r.song), h('span', { class: 'muted small' }, `${r.book} · ${r.names.join(', ')}`)),
         h('span', { class: 'like-bar' }, h('i', { style: { width: (r.names.length / maxLike) * 100 + '%' } })),
         h('span', { class: 'like-count' }, `♥ ${r.names.length}`)))) : h('p', { class: 'muted' }, '아직 좋아요가 없어요.')),
-    h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, '연습 기록'), sel), sessionTable(list, !sid)));
+    exportCard(list, books, fromStr, toStr, sid ? students.find((s) => s.id === sid)?.name : ''),
+    h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, '연습 기록'), sel), sessionTable(list, !sid, books)));
+}
+
+// 연습 기록 내보내기
+// - 구글 시트: 선생님 드라이브의 '레몬트리 교재 연습 기록' 시트에 지금까지의 모든 기록을 보낸다 (누를 때마다 최신 기록으로 바뀜)
+// - CSV: 지금 화면에서 고른 기간과 학생의 기록만 파일로 내려받는다
+const SHEET_LINK = 'lt-sheet-link';
+function exportCard(list, books, fromStr, toStr, who) {
+  let link = ''; try { link = localStorage.getItem(SHEET_LINK) || ''; } catch { /* 없음 */ }
+  const linkBox = h('span', { class: 'muted small' });
+  const paintLink = () => linkBox.replaceChildren(link ? h('a', { href: link, target: '_blank', rel: 'noopener' }, '시트 열기') : '');
+  paintLink();
+  const note = h('p', { class: 'muted small' }, '');
+  const sheetBtn = h('button', { class: 'btn primary', onclick: async () => {
+    let token;
+    // 구글 확인 창(팝업)이 막히지 않도록 다른 일보다 먼저 연다
+    try { token = await store.googleDriveToken(); } catch (e) { return toast(e.message, 'bad'); }
+    busy(sheetBtn, true, '보내는 중…');
+    try {
+      const [all, allBooks] = await Promise.all([store.listSessions(0, Date.now() + 86400000, 20000), store.listBooks()]);
+      const table = exportTable(all, allBooks);
+      const r = await sendToSheet(token, toCsv(table));
+      link = r.webViewLink || `https://docs.google.com/spreadsheets/d/${r.id}`;
+      try { localStorage.setItem(SHEET_LINK, link); } catch { /* 저장 안 됨 */ }
+      paintLink();
+      note.textContent = `${ymdhm(Date.now())}에 기록 ${table.length - 1}줄을 보냈어요.`;
+      toast(r.created ? '구글 드라이브에 새 시트를 만들어 기록을 보냈어요.' : '구글 시트를 최신 기록으로 바꿨어요.', 'good');
+    } catch (e) { toast(e.message, 'bad'); } finally { busy(sheetBtn, false); }
+  } }, '구글 시트로 보내기');
+  const csvBtn = h('button', { class: 'btn', onclick: () => {
+    const table = exportTable(list, books);
+    if (table.length < 2) return toast('이 기간에는 내보낼 기록이 없어요.', 'bad');
+    downloadCsv(toCsv(table), `연습기록_${who ? who + '_' : ''}${fromStr}_${toStr}.csv`);
+  } }, 'CSV 내려받기');
+  return h('section', { class: 'card' }, h('h3', null, '기록 내보내기'),
+    h('p', { class: 'muted small' }, '구글 시트로 보내기는 지금까지의 모든 기록을 선생님 구글 드라이브의 \'레몬트리 교재 연습 기록\' 시트에 담아요. 누를 때마다 같은 시트가 최신 기록으로 바뀌어요. CSV 내려받기는 위에서 고른 기간과 학생의 기록만 파일로 받아요.'),
+    h('div', { class: 'row wrap' }, sheetBtn, csvBtn, linkBox), note);
 }
 
 async function adminSettings() {

@@ -225,9 +225,9 @@ export async function startSession(data) {
 export async function updateSession(id, patch) {
   if (db.sessions[id]) { Object.assign(db.sessions[id], clone(patch)); save(); }
 }
-export async function listSessions(from, to = Date.now() + 86400000) {
+export async function listSessions(from, to = Date.now() + 86400000, max = 3000) {
   return Object.entries(db.sessions).map(([id, x]) => ({ id, ...clone(x) }))
-    .filter((x) => x.start >= from && x.start < to).sort((a, b) => b.start - a.start);
+    .filter((x) => x.start >= from && x.start < to).sort((a, b) => b.start - a.start).slice(0, max);
 }
 
 // 좋아요
@@ -279,3 +279,5 @@ export async function renameSongInfo(book, from, to) {
   db.books[book.id].infoSongs = infoSongs; save();
   return infoSongs;
 }
+
+export async function googleDriveToken() { throw new Error('체험 모드에서는 구글 시트로 보낼 수 없어요. CSV 내려받기를 써 주세요.'); }
