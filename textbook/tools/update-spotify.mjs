@@ -6,6 +6,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
 const OUT = new URL('../data/spotify.json', import.meta.url);
+const LOG = new URL('../data/spotify-log.txt', import.meta.url);
 const CONFIG = new URL('../js/config.js', import.meta.url);
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
@@ -34,7 +35,7 @@ const full = process.env.FULL === 'true' || new Date().getUTCDate() === 1;
 const today = new Date().toISOString().slice(0, 10);
 
 function parse(html) {
-  const exact = html.match(/([\d,]+)\s+monthly listeners/);
+  const exact = html.match(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)\s+monthly listeners/);
   if (exact) return Number(exact[1].replace(/,/g, ''));
   const short = html.match(/([\d.]+)\s*([KMB]?)\s+monthly listeners/);
   if (short) return Math.round(Number(short[1]) * ({ K: 1e3, M: 1e6, B: 1e9 }[short[2]] || 1));
@@ -43,22 +44,34 @@ function parse(html) {
 
 const artists = {};
 let changed = false;
+const log = [`${new Date().toISOString()} full=${full} 목록 ${Object.keys(wanted).length}명 (Firestore HTTP ${res.status})`];
+let failed = false;
 for (const [id, name] of Object.entries(wanted)) {
   const prev = old.artists?.[id];
   if (prev && !full) { artists[id] = { ...prev, name }; continue; }
   try {
     const r = await fetch(`https://open.spotify.com/artist/${id}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' } });
-    const n = r.ok ? parse(await r.text()) : null;
-    if (n != null) { artists[id] = { name, listeners: n, checkedAt: today }; changed = true; console.log(`${name}: ${n}`); }
-    else { if (prev) artists[id] = { ...prev, name }; console.log(`${name}: 숫자를 찾지 못함 (HTTP ${r.status})`); }
+    const html = await r.text();
+    const n = r.ok ? parse(html) : null;
+    if (n != null) { artists[id] = { name, listeners: n, checkedAt: today }; changed = true; log.push(`${name} ${id}: ${n}`); }
+    else {
+      if (prev) artists[id] = { ...prev, name };
+      failed = true;
+      const i = html.search(/listener/i);
+      log.push(`${name} ${id}: 숫자를 찾지 못함 HTTP ${r.status} 길이 ${html.length} ${html.match(/<title>[^<]*/)?.[0] || ''} | ${i >= 0 ? html.slice(Math.max(0, i - 120), i + 40).replace(/\s+/g, ' ') : 'listener 글자 없음'}`);
+    }
   } catch (e) {
     if (prev) artists[id] = { ...prev, name };
-    console.log(`${name}: ${e.message}`);
+    failed = true;
+    log.push(`${name} ${id}: ${e.message}`);
   }
   await new Promise((ok) => setTimeout(ok, 1500));
 }
 
 const removed = Object.keys(old.artists || {}).some((id) => !(id in wanted));
+console.log(log.join('\n'));
+// 손으로 돌렸거나 실패한 아티스트가 있으면 기록을 남겨 둔다 (깃허브 로그는 로그인해야 보여서)
+if (failed || process.env.MANUAL === 'true') await writeFile(LOG, log.join('\n') + '\n');
 if (!changed && !removed) { console.log('바뀐 숫자가 없어요.'); process.exit(0); }
 await writeFile(OUT, JSON.stringify({ updatedAt: today, artists }, null, 2) + '\n');
 console.log(`${Object.keys(artists).length}명 저장`);

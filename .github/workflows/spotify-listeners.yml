@@ -30,11 +30,13 @@ jobs:
         env:
           FULL: ${{ inputs.full }}
           TEST_ID: ${{ inputs.test_id }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
       - name: 바뀐 숫자 저장
         run: |
-          if git diff --quiet -- textbook/data/spotify.json; then exit 0; fi
+          git add -N textbook/data/spotify-log.txt 2>/dev/null || true
+          if git diff --quiet -- textbook/data/; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898332+github-actions[bot]@users.noreply.github.com'
-          git add textbook/data/spotify.json
+          git add textbook/data/
           git commit -m '스포티파이 월별 청취자 수 갱신'
           git push
