@@ -1,9 +1,54 @@
 {
   "updatedAt": "2026-12-03",
   "artists": {
+    "4sbcjbyksdT4dJ5Lh0SvZp": {
+      "name": "이사크 알베니스",
+      "listeners": 500703,
+      "checkedAt": "2026-12-03"
+    },
+    "7MZ0jenDMeC9wPbL61mITT": {
+      "name": "페르디난도 카룰리",
+      "listeners": 14171,
+      "checkedAt": "2026-12-03"
+    },
+    "5aIqB5nVVvmFsvSdExz408": {
+      "name": "요한 제바스티안 바흐",
+      "listeners": 8384313,
+      "checkedAt": "2026-12-03"
+    },
+    "395Z91yDQ05pkMbRKik18y": {
+      "name": "프란츠 크사버 그루버",
+      "listeners": 1077226,
+      "checkedAt": "2026-12-03"
+    },
     "4J9gnMjBCIowkjIXXotNHz": {
       "name": "다니엘 포르테아",
       "listeners": 1528,
+      "checkedAt": "2026-12-03"
+    },
+    "4qXtGiJP51BsAIi4bJNeir": {
+      "name": "마우로 줄리아니",
+      "listeners": 24102,
+      "checkedAt": "2026-12-03"
+    },
+    "0nKUfjTYVwxM6hZrvKhlNU": {
+      "name": "마테오 카르카시",
+      "listeners": 18603,
+      "checkedAt": "2026-12-03"
+    },
+    "15q3kA3H1abSb5saHZuqeN": {
+      "name": "디오니시오 아구아도",
+      "listeners": 4494,
+      "checkedAt": "2026-12-03"
+    },
+    "6l6NgkV6IWYKlRN7jHCQmt": {
+      "name": "스탠리 마이어스",
+      "listeners": 329089,
+      "checkedAt": "2026-12-03"
+    },
+    "1vjOTzGKbZLOmo3rkaE1vJ": {
+      "name": "요제프 퀴프너",
+      "listeners": 296,
       "checkedAt": "2026-12-03"
     }
   }
