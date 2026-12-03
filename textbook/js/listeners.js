@@ -23,3 +23,9 @@ export function listenersText(n) {
   const man = (Math.round(n / 1000) / 10).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `${man}만 명`;
 }
+
+// '2026-12-03' → '12월 3일'
+export function dayText(ymd) {
+  const m = String(ymd || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+  return m ? `${+m[1]}월 ${+m[2]}일` : '';
+}

@@ -1,7 +1,7 @@
 // 교재 보기 화면: PDF 표시, 한 쪽/두 쪽 보기, 전체보기, 넘기기, 목차, 마지막으로 본 쪽 기억, 좋아요, 다운로드, 연습 시간 기록
 
 import { showSongInfo, editSongInfo } from './songinfo.js';
-import { loadListeners, listenersText } from './listeners.js';
+import { loadListeners, listenersText, dayText } from './listeners.js';
 import { h, toast, sheet, icon } from './ui.js';
 import { loadPdf } from './pdfsource.js';
 import { resolveBookmark, makeBookmark, sortToc, tocEntryFor, songAt, lastSpot } from './core.js';
@@ -853,8 +853,10 @@ export async function openReader(root, opts) {
     const a = (book.artists || {})[songOf(page)];
     if (!a?.name) { artistBox.classList.add('hidden'); return; }
     artistName.textContent = a.name;
-    const n = a.sp && spotify?.artists?.[a.sp]?.listeners;
-    artistSub.textContent = n ? `월별 청취자 ${listenersText(n)} · Spotify` : '';
+    const info = a.sp && spotify?.artists?.[a.sp];
+    const n = info?.listeners;
+    const day = dayText(info?.checkedAt || spotify?.updatedAt);
+    artistSub.textContent = n ? `월별 청취자 ${listenersText(n)} · ${day ? `${day} 현재 · ` : ''}Spotify` : '';
     artistSub.classList.toggle('hidden', !n);
     artistBox.classList.remove('hidden');
   }
