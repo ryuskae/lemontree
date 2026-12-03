@@ -4,6 +4,7 @@
 
 import { h, sheet, toast, busy, icon } from './ui.js';
 import { youtubePlayer } from './ytplayer.js';
+import { spotifyIdOf } from './listeners.js';
 
 const MAX_TOTAL = 850 * 1024;
 const MAX_IMAGES = 6;
@@ -148,21 +149,32 @@ export function editSongInfo({ store, book, song, onSaved }) {
 
     const saveBtn = h('button', { class: 'btn primary', onclick: async () => {
       const t = text.value.trim();
-      if (!t && !images.length) return toast('글이나 사진을 넣어 주세요. 곡 정보를 없애려면 \'곡 정보 지우기\'를 누르세요.', 'bad');
+      const name = artistIn.value.trim();
+      const link = spotifyIn.value.trim();
+      const sp = link ? spotifyIdOf(link) : '';
+      if (link && !sp) return toast('스포티파이 아티스트 주소가 아니에요. 아티스트 화면에서 공유 → 링크 복사로 받은 주소를 넣어 주세요.', 'bad');
+      if (sp && !name) return toast('아티스트 이름도 적어 주세요.', 'bad');
+      if (!t && !images.length && !name) return toast('글이나 사진을 넣어 주세요. 곡 정보를 없애려면 \'곡 정보 지우기\'를 누르세요.', 'bad');
       busy(saveBtn, true, '저장하는 중…');
       try {
-        const infoSongs = await store.setSongInfo(book, song, { text: t, images });
-        onSaved?.(infoSongs); toast(`곡 정보를 저장했어요 · ${song}`, 'good'); close(true);
+        const r = await store.setSongInfo(book, song, { text: t, images, artist: name ? { name, sp } : null });
+        onSaved?.(r); toast(`곡 정보를 저장했어요 · ${song}`, 'good'); close(true);
       } catch (e) { toast(e.message || '저장하지 못했어요.', 'bad'); } finally { busy(saveBtn, false); }
     } }, '저장');
     const delBtn = h('button', { class: 'btn danger', onclick: async () => {
       busy(delBtn, true);
-      try { const infoSongs = await store.deleteSongInfo(book, song); onSaved?.(infoSongs); toast(`곡 정보를 지웠어요 · ${song}`); close('deleted'); }
+      try { const r = await store.deleteSongInfo(book, song); onSaved?.(r); toast(`곡 정보를 지웠어요 · ${song}`); close('deleted'); }
       catch (e) { toast(e.message || '지우지 못했어요.', 'bad'); } finally { busy(delBtn, false); }
     } }, '곡 정보 지우기');
 
     const has = (book.infoSongs || []).includes(song);
+    const cur = (book.artists || {})[song] || {};
+    const artistIn = h('input', { class: 'input', value: cur.name || '', placeholder: '예: 아이유, 페르난도 소르' });
+    const spotifyIn = h('input', { class: 'input', value: cur.sp ? `https://open.spotify.com/artist/${cur.sp}` : '', placeholder: 'https://open.spotify.com/artist/…', inputmode: 'url' });
     body.append(
+      h('label', { class: 'field' }, h('span', null, '아티스트'), artistIn),
+      h('label', { class: 'field' }, h('span', null, '스포티파이 아티스트 주소'), spotifyIn),
+      h('p', { class: 'muted small' }, '스포티파이 앱의 아티스트 화면에서 ⋯ → 공유 → 링크 복사를 눌러 붙여 넣으세요. 넣어 두면 교재 화면 위쪽에 아티스트 이름과 월별 청취자 수가 나와요. 청취자 수는 하루 안에 처음 나타나고, 매달 1일에 새로 받아 와요.'),
       h('label', { class: 'field' }, h('span', null, '글'), text),
       h('div', { class: 'field' }, h('span', null, '사진'), thumbs, h('div', { class: 'row wrap' }, addBtn, fileIn), meter),
       h('p', { class: 'muted small' }, '유튜브 주소를 글에 넣으면 학생 화면의 곡 정보 창에서 영상이 바로 재생돼요. 사진은 기기에서 자동으로 줄여서 저장해요.'),

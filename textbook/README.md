@@ -98,3 +98,13 @@
 - `js/sheetexport.js` – 구글 시트로 보내기, CSV 내려받기
 - `firestore.rules` – 보안 규칙 (Firebase 콘솔에 붙여 넣는 원본)
 - `vendor/pdfjs` – PDF 표시 엔진 (Mozilla pdf.js 3.11, Apache 2.0)
+
+## 스포티파이 월별 청취자 수
+
+곡 정보 편집 창에 '아티스트'와 '스포티파이 아티스트 주소'를 넣으면, 교재를 펼친 화면 위쪽에 돌아가는 LP 아이콘과 함께 아티스트 이름과 '월별 청취자 ○○.○만 명 · Spotify'가 나옵니다.
+
+- 스포티파이 앱에서 아티스트 화면 → ⋯ → 공유 → 링크 복사로 주소를 받습니다.
+- 숫자는 깃허브 액션(`.github/workflows/spotify-listeners.yml`)이 받아 `data/spotify.json`에 적습니다. 매일 오전 9시 17분에 새로 넣은 아티스트의 숫자를 받고, 매달 1일에는 모든 아티스트의 숫자를 새로 받습니다.
+- 바로 받고 싶으면 깃허브 저장소의 Actions → Spotify listeners → Run workflow를 누릅니다.
+- 아티스트 목록은 Firestore의 `publicInfo/spotify` 문서에 저장됩니다(스포티파이 번호와 아티스트 이름만 있음).
+- 스포티파이의 월별 청취자 수는 최근 28일 동안 한 번이라도 들은 사람 수입니다.

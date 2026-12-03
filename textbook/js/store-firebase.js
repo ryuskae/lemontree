@@ -396,33 +396,43 @@ export async function getSongInfo(bookId, song) {
   const s = await getDoc(doc(db, 'songInfo', songInfoId(bookId, song)));
   return s.exists() ? s.data() : null;
 }
-export async function setSongInfo(book, song, { text, images }) {
+// artist: { name, sp } — 교재 화면 위쪽에 보이는 아티스트 이름과 스포티파이 아티스트 번호.
+// 곡마다의 아티스트는 교재 문서(books)의 artists에, 스포티파이 번호 목록은 누구나 읽을 수 있는
+// publicInfo/spotify 문서에 함께 적는다. 깃허브가 이 목록으로 매일 월별 청취자 수를 받아 온다.
+export async function setSongInfo(book, song, { text, images, artist }) {
   const infoSongs = [...new Set([...(book.infoSongs || []), song])];
+  const artists = { ...(book.artists || {}) };
+  if (artist?.name) artists[song] = artist; else delete artists[song];
   const batch = writeBatch(db);
   batch.set(doc(db, 'songInfo', songInfoId(book.id, song)), { bookId: book.id, song, text: text || '', images: images || [], updatedAt: Date.now() });
-  batch.update(doc(db, 'books', book.id), { infoSongs });
+  batch.update(doc(db, 'books', book.id), { infoSongs, artists });
+  if (artist?.sp) batch.set(doc(db, 'publicInfo', 'spotify'), { ids: { [artist.sp]: artist.name } }, { merge: true });
   await withTimeout(batch.commit(), 30000);
-  return infoSongs;
+  return { infoSongs, artists };
 }
 export async function deleteSongInfo(book, song) {
   const infoSongs = (book.infoSongs || []).filter((t) => t !== song);
+  const artists = { ...(book.artists || {}) };
+  delete artists[song];
   const batch = writeBatch(db);
   batch.delete(doc(db, 'songInfo', songInfoId(book.id, song)));
-  batch.update(doc(db, 'books', book.id), { infoSongs });
+  batch.update(doc(db, 'books', book.id), { infoSongs, artists });
   await withTimeout(batch.commit());
-  return infoSongs;
+  return { infoSongs, artists };
 }
 // 목차에서 곡 이름을 바꾸면 곡 정보도 새 이름으로 옮긴다
 export async function renameSongInfo(book, from, to) {
   const old = await getSongInfo(book.id, from);
-  if (!old) return book.infoSongs || [];
+  if (!old) return { infoSongs: book.infoSongs || [], artists: book.artists || {} };
   const infoSongs = (book.infoSongs || []).map((t) => (t === from ? to : t));
+  const artists = { ...(book.artists || {}) };
+  if (artists[from]) { artists[to] = artists[from]; delete artists[from]; }
   const batch = writeBatch(db);
   batch.set(doc(db, 'songInfo', songInfoId(book.id, to)), { ...old, song: to, updatedAt: Date.now() });
   batch.delete(doc(db, 'songInfo', songInfoId(book.id, from)));
-  batch.update(doc(db, 'books', book.id), { infoSongs });
+  batch.update(doc(db, 'books', book.id), { infoSongs, artists });
   await withTimeout(batch.commit(), 30000);
-  return infoSongs;
+  return { infoSongs, artists };
 }
 
 // 구글 시트로 보내기: 선생님 구글 계정에 '이 앱이 만든 파일만' 다루는 권한(drive.file)을 받아 온다.

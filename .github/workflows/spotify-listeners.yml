@@ -1,0 +1,40 @@
+# 교재 화면 위쪽의 스포티파이 월별 청취자 수를 받아 온다.
+# 매일 한 번 새로 넣은 아티스트의 숫자를 받고, 매달 1일에는 모든 아티스트의 숫자를 새로 받는다.
+# 깃허브 저장소 > Actions > 'Spotify listeners' > Run workflow 로 바로 돌릴 수도 있다.
+name: Spotify listeners
+on:
+  schedule:
+    - cron: '17 0 * * *'   # 매일 오전 9시 17분 (한국 시각)
+  workflow_dispatch:
+    inputs:
+      full:
+        description: '모든 아티스트를 새로 받기'
+        type: boolean
+        default: false
+      test_id:
+        description: '시험: 이 아티스트 번호의 숫자만 확인 (저장 안 함)'
+        type: string
+        default: ''
+permissions:
+  contents: write
+concurrency: spotify-listeners
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node textbook/tools/update-spotify.mjs
+        env:
+          FULL: ${{ inputs.full }}
+          TEST_ID: ${{ inputs.test_id }}
+      - name: 바뀐 숫자 저장
+        run: |
+          if git diff --quiet -- textbook/data/spotify.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898332+github-actions[bot]@users.noreply.github.com'
+          git add textbook/data/spotify.json
+          git commit -m '스포티파이 월별 청취자 수 갱신'
+          git push

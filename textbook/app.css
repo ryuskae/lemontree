@@ -185,6 +185,21 @@ select.input:disabled { background-color: var(--bg); }
 .r-name { font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.03em; }
 .r-sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .r-tools { display: flex; gap: 6px; align-items: center; }
+.r-artist { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; max-width: 250px; padding-right: 4px; }
+.r-artist-text { min-width: 0; }
+.r-artist-name { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.02em; }
+.r-artist-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lp {
+  position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle, var(--yellow) 0 21%, #111 22% 25%, #2a2a2a 26% 33%, #151515 34% 41%, #2a2a2a 42% 49%, #151515 50% 57%, #2a2a2a 58% 65%, #111 66%);
+  animation: lp-spin 3.2s linear infinite;
+}
+.lp::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(transparent 0 35deg, rgba(255,255,255,.22) 50deg, transparent 65deg 215deg, rgba(255,255,255,.14) 230deg, transparent 245deg); }
+.lp::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #111; }
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lp { animation: none; } }
+@media (max-width: 640px) { .r-artist { display: none; } }
 .tool {
   display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 12px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 14px; white-space: nowrap; color: var(--ink);

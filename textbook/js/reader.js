@@ -1,6 +1,7 @@
 // 교재 보기 화면: PDF 표시, 한 쪽/두 쪽 보기, 전체보기, 넘기기, 목차, 마지막으로 본 쪽 기억, 좋아요, 다운로드, 연습 시간 기록
 
 import { showSongInfo, editSongInfo } from './songinfo.js';
+import { loadListeners, listenersText } from './listeners.js';
 import { h, toast, sheet, icon } from './ui.js';
 import { loadPdf } from './pdfsource.js';
 import { resolveBookmark, makeBookmark, sortToc, tocEntryFor, songAt, lastSpot } from './core.js';
@@ -38,6 +39,12 @@ export async function openReader(root, opts) {
   // ---------- 뼈대 ----------
   const tool = (ic, label, attrs = {}) => h('button', { class: 'tool', title: label, 'aria-label': label, ...attrs }, icon(ic), h('span', { class: 'tool-label' }, label));
   const titleSub = h('div', { class: 'r-sub' });
+  // 위쪽 막대의 아티스트: 돌아가는 LP, 이름, 월별 청취자 수 (곡 정보에 아티스트를 넣은 곡만)
+  const artistName = h('div', { class: 'r-artist-name' });
+  const artistSub = h('div', { class: 'r-artist-sub' });
+  const artistBox = h('div', { class: 'r-artist hidden' },
+    h('span', { class: 'lp', 'aria-hidden': 'true' }), h('div', { class: 'r-artist-text' }, artistName, artistSub));
+  let spotify = null;
   const pageLabel = h('span', { class: 'r-pagelabel' }, '');
   const slider = h('input', { type: 'range', min: 1, max: 1, value: 1, class: 'r-slider', 'aria-label': '쪽 이동' });
   const stage = h('div', { class: 'r-stage', tabindex: '0' });
@@ -70,6 +77,7 @@ export async function openReader(root, opts) {
     h('header', { class: 'r-top' },
       h('button', { class: 'tool back', 'aria-label': '목록으로', onclick: () => exit(true) }, icon('back')),
       h('div', { class: 'r-title' }, h('div', { class: 'r-name' }, book.title), titleSub),
+      artistBox,
       h('div', { class: 'r-tools' },
         infoBtn, tocBtn, likesBtn,
         segment, fullBtn, addTocBtn, dlBtn, likeBtn)),
@@ -406,6 +414,7 @@ export async function openReader(root, opts) {
     highlightToc();
     paintLike();
     paintInfo();
+    paintArtist();
     track(pages);
     let canvases;
     try { canvases = await Promise.all(pages.map((p) => renderPage(p, bw0, bh0, zoom))); } catch { return; }
@@ -840,8 +849,18 @@ export async function openReader(root, opts) {
   const isAdmin = role === 'admin';
   const infoTarget = (p) => (isAdmin ? !!songAt(book, p, n) : hasInfo(songOf(p)));
   function paintInfo() { infoBtn.classList.toggle('hidden', !visible(page).some(infoTarget)); }
+  function paintArtist() {
+    const a = (book.artists || {})[songOf(page)];
+    if (!a?.name) { artistBox.classList.add('hidden'); return; }
+    artistName.textContent = a.name;
+    const n = a.sp && spotify?.artists?.[a.sp]?.listeners;
+    artistSub.textContent = n ? `월별 청취자 ${listenersText(n)} · Spotify` : '';
+    artistSub.classList.toggle('hidden', !n);
+    artistBox.classList.remove('hidden');
+  }
+  loadListeners().then((d) => { spotify = d; paintArtist(); });
   function editInfo(song) {
-    editSongInfo({ store, book, song, onSaved: (infoSongs) => { book = { ...book, infoSongs }; paintInfo(); buildToc(); } });
+    editSongInfo({ store, book, song, onSaved: (r) => { book = { ...book, ...r }; paintInfo(); paintArtist(); buildToc(); } });
   }
   function openInfo() {
     const pages = visible(page).filter(infoTarget);

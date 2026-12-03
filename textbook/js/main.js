@@ -756,7 +756,7 @@ async function adminBook(id) {
           await saving; // 방금 고친 이름이 저장되기를 기다린다
           const t = (e.t || '').trim();
           if (!e.orig || e.orig !== t) return toast('이 곡 이름이 아직 저장되지 않았어요. 아래 안내를 확인해 주세요.', 'bad');
-          editSongInfo({ store, book, song: t, onSaved: (infoSongs) => { book = { ...book, infoSongs }; renderToc(); } });
+          editSongInfo({ store, book, song: t, onSaved: (r) => { book = { ...book, ...r }; renderToc(); } });
         } }, icon('info')),
         h('input', { class: 'input narrow', type: 'number', min: 1, value: e.p, 'aria-label': '시작 쪽', enterkeyhint: 'done', oninput: (ev) => { e.p = +ev.target.value; paintSpans(); }, onchange: queueSave, onkeydown: enterSaves }),
         h('span', { class: 'toc-span muted small', 'data-span': '' }),
@@ -810,7 +810,7 @@ async function adminBook(id) {
       for (const e of toc) {
         const t = (e.t || '').trim();
         if (e.orig && e.orig !== t && (book.infoSongs || []).includes(e.orig)) {
-          try { book = { ...book, infoSongs: await store.renameSongInfo(book, e.orig, t) }; } catch { /* 곡 정보는 옛 이름에 남는다 */ }
+          try { book = { ...book, ...(await store.renameSongInfo(book, e.orig, t)) }; } catch { /* 곡 정보는 옛 이름에 남는다 */ }
         }
       }
       await store.updateBook(id, { toc: clean, tocPages: n });

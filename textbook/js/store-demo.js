@@ -254,30 +254,39 @@ export async function getSongInfo(bookId, song) {
   const v = (db.songInfo || {})[songInfoId(bookId, song)];
   return v ? clone(v) : null;
 }
-export async function setSongInfo(book, song, { text, images }) {
+export async function setSongInfo(book, song, { text, images, artist }) {
   await wait();
   db.songInfo = db.songInfo || {};
   db.songInfo[songInfoId(book.id, song)] = { bookId: book.id, song, text: text || '', images: images || [], updatedAt: Date.now() };
-  const infoSongs = [...new Set([...(db.books[book.id].infoSongs || []), song])];
-  db.books[book.id].infoSongs = infoSongs;
+  const b = db.books[book.id];
+  const infoSongs = [...new Set([...(b.infoSongs || []), song])];
+  const artists = { ...(b.artists || {}) };
+  if (artist?.name) artists[song] = artist; else delete artists[song];
+  Object.assign(b, { infoSongs, artists });
   try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { throw new Error('체험 모드의 저장 공간이 가득 찼어요. 사진 수를 줄여 주세요.'); }
-  return infoSongs;
+  return { infoSongs, artists };
 }
 export async function deleteSongInfo(book, song) {
   await wait();
   delete (db.songInfo || {})[songInfoId(book.id, song)];
-  const infoSongs = (db.books[book.id].infoSongs || []).filter((t) => t !== song);
-  db.books[book.id].infoSongs = infoSongs; save();
-  return infoSongs;
+  const b = db.books[book.id];
+  const infoSongs = (b.infoSongs || []).filter((t) => t !== song);
+  const artists = { ...(b.artists || {}) };
+  delete artists[song];
+  Object.assign(b, { infoSongs, artists }); save();
+  return { infoSongs, artists };
 }
 export async function renameSongInfo(book, from, to) {
+  const b = db.books[book.id];
   const old = (db.songInfo || {})[songInfoId(book.id, from)];
-  if (!old) return db.books[book.id].infoSongs || [];
+  if (!old) return { infoSongs: b.infoSongs || [], artists: b.artists || {} };
   db.songInfo[songInfoId(book.id, to)] = { ...old, song: to };
   delete db.songInfo[songInfoId(book.id, from)];
-  const infoSongs = (db.books[book.id].infoSongs || []).map((t) => (t === from ? to : t));
-  db.books[book.id].infoSongs = infoSongs; save();
-  return infoSongs;
+  const infoSongs = (b.infoSongs || []).map((t) => (t === from ? to : t));
+  const artists = { ...(b.artists || {}) };
+  if (artists[from]) { artists[to] = artists[from]; delete artists[from]; }
+  Object.assign(b, { infoSongs, artists }); save();
+  return { infoSongs, artists };
 }
 
 export async function googleDriveToken() { throw new Error('체험 모드에서는 구글 시트로 보낼 수 없어요. CSV 내려받기를 써 주세요.'); }
