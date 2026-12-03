@@ -79,7 +79,7 @@ export async function openReader(root, opts) {
       h('div', { class: 'r-title' }, h('div', { class: 'r-name' }, book.title), titleSub),
       artistBox,
       h('div', { class: 'r-tools' },
-        infoBtn, tocBtn, likesBtn,
+        infoBtn, tocBtn,
         segment, fullBtn, addTocBtn, dlBtn, likeBtn)),
     banner,
     h('div', { class: 'r-main' }, stage, tocPanel, fullBar, fullExit),
@@ -898,7 +898,7 @@ export async function openReader(root, opts) {
     try {
       await store.setLike(opts.studentId, opts.studentName, book, song, on);
       myLikes = on ? [...myLikes, { bookId: book.id, song }] : myLikes.filter((l) => l.song !== song);
-      if (on) toast(`좋아요를 눌렀어요 · ${song} · 목차의 좋아요 탭에서 모아 볼 수 있어요`, 'good');
+      if (on) toast(`좋아요를 눌렀어요 · ${song} · 첫 화면의 좋아요 목록에서 모아 볼 수 있어요`, 'good');
       paintLike(); buildToc();
       if (!on) toast(`좋아요를 취소했어요 · ${song}`);
     } catch { toast('저장하지 못했어요. 인터넷 연결을 확인해 주세요.', 'bad'); }

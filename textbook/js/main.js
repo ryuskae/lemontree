@@ -246,11 +246,11 @@ document.addEventListener('visibilitychange', () => {
 // ---------------- 학생 홈: 카테고리별 내 교재 ----------------
 async function viewStudentHome(sid, role) {
   shell(spinner());
-  let st, books, prog, cats;
+  let st, books, prog, cats, likes;
   try {
     st = await store.getStudent(sid);
     if (!st) throw new Error();
-    [books, prog, cats] = await Promise.all([store.getBooks(st.visible || []), store.getProgress(sid), store.listCategories()]);
+    [books, prog, cats, likes] = await Promise.all([store.getBooks(st.visible || []), store.getProgress(sid), store.listCategories(), store.getMyLikes(sid).catch(() => [])]);
   } catch {
     return shell(h('p', { class: 'pad' }, '정보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'),
       h('div', { class: 'pad' }, h('button', { class: 'btn', onclick: () => (role === 'kiosk' ? nav('#/') : store.logout().then(() => nav('#/'))) }, '처음으로')));
@@ -295,6 +295,17 @@ async function viewStudentHome(sid, role) {
       past.length ? h('div', { class: 'past-stack' }, h('div', { class: 'past-label' }, '배운 교재'), past.map(pastRow)) : null);
   }).filter(Boolean);
   const sections = columns.length ? [h('div', { class: 'shelf-cols' }, columns)] : [];
+  // 좋아요 목록: 교재 화면 위쪽 막대에서 옮겨 왔다. 누르면 그 곡이 있는 쪽으로 바로 열린다.
+  const titles = Object.fromEntries(books.map((b) => [b.id, b.title]));
+  const myLikes = likes.filter((l) => titles[l.bookId]).sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (columns.length) sections.push(h('section', { class: 'likes-home' },
+    h('h3', { class: 'shelf-title' }, `좋아요 목록 · ${myLikes.length}곡`),
+    myLikes.length
+      ? h('div', { class: 'past-stack' }, myLikes.map((l) => h('button', { class: 'past-book', onclick: () => nav(`${readHash(l.bookId)}?song=${encodeURIComponent(l.song)}`) },
+        h('span', { class: 'past-main' }, h('span', { class: 'past-title' }, h('span', { class: 'heart-mini' }, '♥ '), l.song),
+          h('span', { class: 'muted small' }, titles[l.bookId])),
+        icon('chevron', 'book-chev'))))
+      : h('p', { class: 'muted' }, '아직 좋아요를 누른 곡이 없어요. 교재에서 마음에 드는 곡에 좋아요를 눌러 보세요.')));
 
   shell(
     // 로그아웃 버튼은 왼쪽 위, 학원 로고는 오른쪽 위
