@@ -8,13 +8,28 @@ import { readFile, writeFile } from 'node:fs/promises';
 const OUT = new URL('../data/spotify.json', import.meta.url);
 const LOG = new URL('../data/spotify-log.txt', import.meta.url);
 const CONFIG = new URL('../js/config.js', import.meta.url);
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+// 브라우저처럼 보이는 요청에는 스포티파이가 빈 웹 플레이어 화면만 주므로(2026-12-03 확인),
+// 우리 앱 이름을 밝힌 요청부터 차례로 시도한다
+const UAS = [
+  'lemontree-textbook/1.0 (+https://ryuskae.github.io/lemontree/textbook/)',
+  'Mozilla/5.0 (compatible; lemontree-textbook/1.0)',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+];
+async function getPage(id) {
+  let last = null;
+  for (const ua of UAS) {
+    const r = await fetch(`https://open.spotify.com/artist/${id}`, { headers: { 'User-Agent': ua, 'Accept-Language': 'en-US,en;q=0.9' } });
+    const html = await r.text();
+    last = { r, html, ua };
+    if (r.ok && parse(html) != null) return last;
+  }
+  return last;
+}
 
 // 시험용: TEST_ID에 아티스트 번호를 주면 숫자만 받아서 보여 주고 끝낸다
 if (process.env.TEST_ID) {
-  const r = await fetch(`https://open.spotify.com/artist/${process.env.TEST_ID}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' } });
-  const html = await r.text();
-  console.log('HTTP', r.status, '→', parse(html), '|', html.match(/<title>[^<]*/)?.[0]);
+  const { r, html, ua } = await getPage(process.env.TEST_ID);
+  console.log('HTTP', r.status, '→', parse(html), '|', ua, '|', html.match(/<title>[^<]*/)?.[0]);
   process.exit(0);
 }
 
@@ -50,10 +65,9 @@ for (const [id, name] of Object.entries(wanted)) {
   const prev = old.artists?.[id];
   if (prev && !full) { artists[id] = { ...prev, name }; continue; }
   try {
-    const r = await fetch(`https://open.spotify.com/artist/${id}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' } });
-    const html = await r.text();
+    const { r, html, ua } = await getPage(id);
     const n = r.ok ? parse(html) : null;
-    if (n != null) { artists[id] = { name, listeners: n, checkedAt: today }; changed = true; log.push(`${name} ${id}: ${n}`); }
+    if (n != null) { artists[id] = { name, listeners: n, checkedAt: today }; changed = true; log.push(`${name} ${id}: ${n} (${ua})`); }
     else {
       if (prev) artists[id] = { ...prev, name };
       failed = true;
