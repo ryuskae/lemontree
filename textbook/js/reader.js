@@ -942,14 +942,29 @@ export async function openReader(root, opts) {
   // ---------- 연습 기록 ----------
   let sessionId = null, seconds = 0, minPage = null, maxPage = null, lastSavedPage = null, dirty = false;
   const seen = new Set();
+  // 곡별·쪽별로 화면에 떠 있던 시간. 쪽 번호는 교재가 고쳐지면 다른 곡이 될 수 있으므로
+  // 곡 이름(t), 곡 안의 몇째 쪽(i), 그 곡의 쪽수(n)로 남긴다. 두 쪽 보기면 1초를 두 쪽에 나눈다.
+  const songTime = new Map();
+  let onScreen = [];
   function track(pages) {
     if (!tracking) return;
     pages.forEach((p) => { seen.add(p); minPage = minPage === null ? p : Math.min(minPage, p); maxPage = maxPage === null ? p : Math.max(maxPage, p); });
+    onScreen = pages.map((p) => songAt(book, p, n)).filter(Boolean).map((g) => ({ t: g.title, i: g.index, n: g.span, share: 1 / pages.length }));
     dirty = true;
   }
+  function tickSongs() {
+    for (const g of onScreen) {
+      const k = `${g.t}\u0000${g.i}`;
+      if (!songTime.has(k)) songTime.set(k, { t: g.t, i: g.i, n: g.n, s: 0 });
+      const x = songTime.get(k);
+      x.n = g.n;
+      x.s += g.share;
+    }
+  }
+  const songTimeOut = () => [...songTime.values()].filter((x) => x.s >= 1).map((x) => ({ t: x.t, i: x.i, n: x.n, s: Math.round(x.s) }));
   async function flush(final) {
     if (!tracking) return;
-    if (sessionId) await store.updateSession(sessionId, { seconds, minPage, maxPage, pagesSeen: seen.size, pages: [...seen].sort((a, b) => a - b), end: Date.now() }).catch(() => {});
+    if (sessionId) await store.updateSession(sessionId, { seconds, minPage, maxPage, pagesSeen: seen.size, pages: [...seen].sort((a, b) => a - b), songTime: songTimeOut(), end: Date.now() }).catch(() => {});
     if (page !== lastSavedPage || final) { lastSavedPage = page; await store.saveLastPage(opts.studentId, book.id, page, makeBookmark(book, page, n)).catch(() => {}); }
     dirty = false;
   }
@@ -958,7 +973,7 @@ export async function openReader(root, opts) {
     store.startSession({ sid: opts.studentId, name: opts.studentName, kind: 'read', bookId: book.id, bookTitle: book.title, mode: opts.mode })
       .then((id) => { sessionId = id; }).catch(() => {});
     store.touchStudent(opts.studentId);
-    const tick = setInterval(() => { if (document.visibilityState === 'visible') seconds++; }, 1000);
+    const tick = setInterval(() => { if (document.visibilityState === 'visible') { seconds++; tickSongs(); } }, 1000);
     const flushTimer = setInterval(() => { if (dirty || document.visibilityState === 'visible') flush(); }, 60000);
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(() => { clearInterval(tick); clearInterval(flushTimer); document.removeEventListener('visibilitychange', onVis); });

@@ -176,6 +176,18 @@ function compactPages(nums) {
 // 한 기록에서 본 쪽들을 곡(목차) 이름과 곡 안의 쪽으로: ["할아버지의 낡은 시계 1–2/4쪽", "연습곡 3"]
 // 예전 기록은 본 쪽 목록(pages) 없이 처음·마지막 쪽만 있어서 그 사이 쪽을 모두 본 것으로 계산한다
 export function pageGroups(s, book) {
+  // 새 기록: 곡 이름과 곡 안의 쪽이 기록 당시 그대로 남아 있으므로, 지금 목차가 바뀌었어도 그것을 쓴다
+  if (Array.isArray(s.songTime) && s.songTime.length) {
+    const songs = new Map();
+    for (const x of s.songTime) {
+      if (!x || !x.t) continue;
+      if (!songs.has(x.t)) songs.set(x.t, { span: x.n || 1, idx: [] });
+      const g = songs.get(x.t);
+      g.span = Math.max(g.span, x.n || 1);
+      g.idx.push(x.i || 1);
+    }
+    return [...songs].map(([title, v]) => (v.span > 1 ? `${title} ${compactPages(v.idx)}/${v.span}쪽` : title));
+  }
   let pages = Array.isArray(s.pages) && s.pages.length ? s.pages : [];
   if (!pages.length && s.minPage) for (let p = s.minPage; p <= (s.maxPage || s.minPage); p++) pages.push(p);
   if (!pages.length) return [];
@@ -192,6 +204,36 @@ export function pageGroups(s, book) {
   if (loose.length) out.push(`${compactPages(loose)}쪽`);
   for (const [title, v] of songs) out.push(v.span > 1 ? `${title} ${compactPages(v.idx)}/${v.span}쪽` : title);
   return out;
+}
+
+// 초를 읽기 좋게: "45초", "3분 20초", "1시간 5분"
+export function fmtSeconds(sec) {
+  const t = Math.round(sec || 0);
+  if (t < 60) return `${t}초`;
+  if (t < 3600) return t % 60 ? `${Math.floor(t / 60)}분 ${t % 60}초` : `${t / 60}분`;
+  return fmtMinutes(t);
+}
+
+// 곡별 연습 시간 순위. 기록마다 남은 songTime(곡 이름 t, 곡 안의 쪽 i, 곡의 쪽수 n, 초 s)을 교재와 곡 이름으로 모은다.
+// 돌려주는 줄: { bookId, bookTitle, title, span, sec, pages: [{ i, sec }], names: [...] } (오래 본 곡부터)
+export function songRanking(sessions) {
+  const map = new Map();
+  for (const s of sessions) {
+    if (!Array.isArray(s.songTime)) continue;
+    for (const x of s.songTime) {
+      if (!x || !x.t || !(x.s > 0)) continue;
+      const k = `${s.bookId}::${x.t}`;
+      if (!map.has(k)) map.set(k, { bookId: s.bookId, bookTitle: s.bookTitle || '', title: x.t, span: 1, sec: 0, pages: new Map(), names: new Set() });
+      const r = map.get(k);
+      r.sec += x.s;
+      r.span = Math.max(r.span, x.n || 1);
+      r.pages.set(x.i || 1, (r.pages.get(x.i || 1) || 0) + x.s);
+      if (s.name) r.names.add(s.name);
+    }
+  }
+  return [...map.values()]
+    .map((r) => ({ ...r, pages: [...r.pages].map(([i, sec]) => ({ i, sec })).sort((a, b) => a.i - b.i), names: [...r.names] }))
+    .sort((a, b) => b.sec - a.sec || a.title.localeCompare(b.title, 'ko'));
 }
 
 // 표에 보일 기록 줄: 교재를 연 기록 + 교재를 하나도 열지 않은 접속(연습 0분)

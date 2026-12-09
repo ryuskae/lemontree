@@ -45,7 +45,7 @@ function seed() {
     },
     sessions: {
       x1: { sid: 's1', name: '민준', kind: 'read', bookId: 'b1', bookTitle: '체험용 일렉기타 1권', mode: 'academy', start: now - day, seconds: 1260, minPage: 3, maxPage: 4, pagesSeen: 2 },
-      x2: { sid: 's1', name: '민준', kind: 'read', bookId: 'b3', bookTitle: '할아버지의 낡은 시계', mode: 'home', start: now - 2 * day, seconds: 540, minPage: 1, maxPage: 2, pagesSeen: 2 },
+      x2: { sid: 's1', name: '민준', kind: 'read', bookId: 'b3', bookTitle: '할아버지의 낡은 시계', mode: 'home', start: now - 2 * day, seconds: 540, minPage: 1, maxPage: 2, pagesSeen: 2, songTime: [{ t: '할아버지의 낡은 시계', i: 1, n: 2, s: 320 }, { t: '할아버지의 낡은 시계', i: 2, n: 2, s: 220 }] },
       x3: { sid: 's2', name: '서연', kind: 'read', bookId: 'b1', bookTitle: '체험용 일렉기타 1권', mode: 'academy', start: now - 3 * day, seconds: 1500, minPage: 6, maxPage: 7, pagesSeen: 2 },
       x4: { sid: 's2', name: '서연', kind: 'read', bookId: 'b1', bookTitle: '체험용 일렉기타 1권', mode: 'home', start: now - 40 * day, seconds: 900, minPage: 3, maxPage: 5, pagesSeen: 3 },
     },
