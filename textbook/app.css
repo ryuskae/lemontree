@@ -358,10 +358,12 @@ select.input:disabled { background-color: var(--bg); }
 .bar-track i.at-home { background: var(--yellow); z-index: 1; }
 .bar-val { font-variant-numeric: tabular-nums; font-weight: 700; }
 .like-list { display: flex; flex-direction: column; }
+.like-list[hidden] { display: none; }
+.like-more { margin-top: 12px; }
 .like-row { display: grid; grid-template-columns: 32px 1fr 140px auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .like-row:first-child { border-top: 0; }
 .like-rank { font-weight: 900; color: var(--muted); text-align: center; }
-.like-row:nth-child(-n+3) .like-rank { color: var(--ink); background: var(--yellow); border-radius: 8px; height: 26px; display: grid; place-items: center; }
+.like-list:not(.rest) .like-row:nth-child(-n+3) .like-rank { color: var(--ink); background: var(--yellow); border-radius: 8px; height: 26px; display: grid; place-items: center; }
 .like-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .like-bar { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; }
 .like-bar i { display: block; height: 100%; background: var(--red); border-radius: 99px; }
