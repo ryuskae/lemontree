@@ -747,6 +747,20 @@ async function adminBook(id) {
     renderToc(); queueSave();
   };
 
+  // 곡의 시작 쪽을 고치면, 원래 그 곡보다 뒤에 있던 곡들도 같은 만큼 함께 옮긴다
+  // (교재에서 쪽을 지우거나 넣으면 그 뒤의 곡들이 모두 밀리거나 당겨지므로)
+  const shiftLater = (e) => {
+    const from = +e.before, d = +e.p - from;
+    e.before = +e.p;
+    if (!(from >= 1) || !(e.p >= 1) || !d) return;
+    const later = toc.filter((x) => x !== e && +x.p > from);
+    if (!later.length) return;
+    later.forEach((x) => { x.p = +x.p + d; });
+    tocBox.querySelectorAll('.toc-row').forEach((row, i) => { const x = toc[i]; if (later.includes(x)) row.querySelector('input[type=number]').value = x.p; });
+    paintSpans();
+    toast(`뒤의 곡 ${later.length}개도 ${Math.abs(d)}쪽씩 ${d < 0 ? '앞으로 당겼어요' : '뒤로 밀었어요'}.`, 'good');
+  };
+
   const hasInfoRow = (e) => (book.infoSongs || []).includes(e.orig) && e.orig === (e.t || '').trim();
   const paintInfoBtns = () => tocBox.querySelectorAll('.toc-row').forEach((row, i) => row.querySelector('.info-edit')?.classList.toggle('has', !!toc[i] && hasInfoRow(toc[i])));
   // 엔터: 저장하고 다음 곡의 같은 칸으로 옮겨 간다 (마지막 곡이면 칸을 빠져나온다)
@@ -769,7 +783,7 @@ async function adminBook(id) {
           if (!e.orig || e.orig !== t) return toast('이 곡 이름이 아직 저장되지 않았어요. 아래 안내를 확인해 주세요.', 'bad');
           editSongInfo({ store, book, song: t, onSaved: (r) => { book = { ...book, ...r }; renderToc(); } });
         } }, icon('info')),
-        h('input', { class: 'input narrow', type: 'number', min: 1, value: e.p, 'aria-label': '시작 쪽', enterkeyhint: 'done', oninput: (ev) => { e.p = +ev.target.value; paintSpans(); }, onchange: queueSave, onkeydown: enterSaves }),
+        h('input', { class: 'input narrow', type: 'number', min: 1, value: e.p, 'aria-label': '시작 쪽', enterkeyhint: 'done', onfocus: () => { e.before = +e.p; }, oninput: (ev) => { e.p = +ev.target.value; paintSpans(); }, onchange: () => { shiftLater(e); queueSave(); }, onkeydown: enterSaves }),
         h('span', { class: 'toc-span muted small', 'data-span': '' }),
         h('button', { class: 'icon-btn', 'aria-label': '삭제', onclick: () => removeSong(e) }, icon('close')))),
       h('button', { class: 'btn ghost small', onclick: () => { toc.push({ t: '', p: Math.min(n || 9999, (toc.length ? Math.max(...toc.map((x) => +x.p)) : 0) + 1) }); renderToc(); tocBox.querySelector('.toc-row:last-of-type input:not([type=number])')?.focus(); } }, icon('plus'), '맨 뒤에 곡 추가'));
@@ -850,7 +864,7 @@ async function adminBook(id) {
         toggle('coverSingle', '두 쪽 보기에서 1쪽(표지) 혼자 보이기', '책처럼 짝수 쪽이 왼쪽에 옵니다', '켜짐', '꺼짐'),
         toggle('downloadable', '학생 다운로드', '켜면 학생 교재 화면에 내려받기 버튼이 생겨요', '허용', '허용 안 함'))),
     h('section', { class: 'card' }, h('h3', null, '목차 (곡 목록)'),
-      h('p', { class: 'muted small' }, '곡마다 시작 쪽을 적어 주세요. 이름이나 쪽 번호를 고치고 엔터를 치거나 다른 칸으로 옮겨 가면 바로 저장돼요. 학생이 마지막으로 본 곳과 좋아요는 이 곡 단위로 저장됩니다. 예를 들어 7쪽에서 시작해 10쪽까지 이어지는 곡의 9쪽을 보다가 닫으면 "곡 이름 · 3/4쪽"으로 기록돼요. 곡 사이에 새 곡을 넣을 때는 그 자리 바로 뒤 곡의 왼쪽 +를 누르면, 뒤의 곡들이 새 곡 쪽 수만큼 함께 밀려요. 곡을 뺄 때는 ×를 누르면 뒤의 곡들을 당길지 물어봐요. 곡 이름 옆 ⓘ 버튼으로 곡 정보(글과 사진)를 넣으면, 학생 교재 화면에 \'곡 정보\' 버튼이 생겨요.'),
+      h('p', { class: 'muted small' }, '곡마다 시작 쪽을 적어 주세요. 이름이나 쪽 번호를 고치고 엔터를 치거나 다른 칸으로 옮겨 가면 바로 저장돼요. 곡의 시작 쪽을 고치면 그 뒤의 곡들도 같은 쪽 수만큼 함께 당겨지거나 밀려요. 학생이 마지막으로 본 곳과 좋아요는 이 곡 단위로 저장됩니다. 예를 들어 7쪽에서 시작해 10쪽까지 이어지는 곡의 9쪽을 보다가 닫으면 "곡 이름 · 3/4쪽"으로 기록돼요. 곡 사이에 새 곡을 넣을 때는 그 자리 바로 뒤 곡의 왼쪽 +를 누르면, 뒤의 곡들이 새 곡 쪽 수만큼 함께 밀려요. 곡을 뺄 때는 ×를 누르면 뒤의 곡들을 당길지 물어봐요. 곡 이름 옆 ⓘ 버튼으로 곡 정보(글과 사진)를 넣으면, 학생 교재 화면에 \'곡 정보\' 버튼이 생겨요.'),
       warn, tocBox, dupNote, saveState),
     h('section', { class: 'card' }, h('h3', null, '파일 바꾸기 · 삭제'),
       h('p', { class: 'muted small' }, 'GoodNotes 자동 백업으로 같은 파일이 갱신되는 경우에는 바꿀 필요가 없습니다. 아예 다른 파일로 교체할 때만 쓰세요.'),
