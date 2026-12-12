@@ -665,7 +665,7 @@ function warnText(b) {
 
 async function countPages(book) {
   const { data } = await loadPdf(book);
-  const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(data), cMapUrl: 'vendor/pdfjs/cmaps/', cMapPacked: true }).promise;
+  const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(data), cMapUrl: new URL('vendor/pdfjs/cmaps/', location.href).href, cMapPacked: true }).promise;
   const n = pdf.numPages; pdf.destroy();
   return n;
 }

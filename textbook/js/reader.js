@@ -115,8 +115,10 @@ export async function openReader(root, opts) {
     if (got.offline) toast('인터넷이 연결되지 않아 저장된 교재를 엽니다.');
     pdf = await pdfjsLib.getDocument({
       data: new Uint8Array(bytes.slice(0)),
-      cMapUrl: 'vendor/pdfjs/cmaps/', cMapPacked: true,
-      standardFontDataUrl: 'vendor/pdfjs/standard_fonts/',
+      // 주소는 반드시 절대 주소로: pdf.js 작업자(worker)가 상대 주소를 자기 위치(vendor/pdfjs/) 기준으로 풀어서
+      // vendor/pdfjs/vendor/pdfjs/cmaps/…를 찾다가 실패하면, 그 글꼴(예: 굿노트 PDF의 한글)이 통째로 안 보인다.
+      cMapUrl: new URL('vendor/pdfjs/cmaps/', location.href).href, cMapPacked: true,
+      standardFontDataUrl: new URL('vendor/pdfjs/standard_fonts/', location.href).href,
     }).promise;
     pdfDoc = pdf;
   } catch (e) {
