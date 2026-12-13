@@ -909,6 +909,51 @@ function sessionTable(sessions, withName = true, books = []) {
       h('td', null, placeBadge(s.mode) || '-'))))));
 }
 
+// 집에서 가장 오래 연습한 곡: 최근 7일 / 최근 30일 / 전체 기간을 카드 안에서 바꿔 본다 (위의 기간 선택과는 따로)
+const SONG_SPANS = [['최근 7일', 7], ['최근 30일', 30], ['전체 기간', 0]];
+let songSpan = 0;
+function songCard(homeEver, pageText) {
+  const body = h('div');
+  const btns = SONG_SPANS.map(([label, days]) => h('button', { class: 'chip-btn' + (days === songSpan ? ' on' : ''), type: 'button', onclick: () => {
+    songSpan = days;
+    btns.forEach((b, i) => b.classList.toggle('on', SONG_SPANS[i][1] === days));
+    paint();
+  } }, label));
+  const paint = () => {
+    const since = songSpan ? dayStart(ymd(Date.now() - (songSpan - 1) * 86400000)) : 0;
+    const list = songRanking(homeEver.filter((s) => s.start >= since));
+    const max = list[0]?.sec || 1;
+    body.textContent = '';
+    if (!list.length) {
+      body.append(h('p', { class: 'muted' }, songSpan ? '이 기간에는 집에서 곡을 연습한 기록이 없어요.' : '아직 집에서 곡을 연습한 기록이 없어요. 곡별 시간은 앱 버전 42 이후의 기록부터 모여요.'));
+      return;
+    }
+    const row = (r, i) => h('div', { class: 'like-row' },
+      h('span', { class: 'like-rank' }, i + 1),
+      h('div', { class: 'like-main' },
+        h('strong', null, r.title),
+        h('span', { class: 'muted small' }, r.bookTitle),
+        r.span > 1 ? h('span', { class: 'muted small' }, pageText(r)) : null),
+      h('span', { class: 'like-bar time' }, h('i', { style: { width: (r.sec / max) * 100 + '%' } })),
+      h('span', { class: 'like-count time' }, fmtSeconds(r.sec)));
+    body.append(h('div', { class: 'like-list' }, list.slice(0, 10).map(row)));
+    if (list.length > 10) {
+      const rest = h('div', { class: 'like-list rest', hidden: true }, list.slice(10).map((r, i) => row(r, i + 10)));
+      const label = `펼쳐 보기 (${list.length - 10}곡 더)`;
+      const more = h('button', { class: 'btn ghost small wide like-more', type: 'button', onclick: () => {
+        rest.hidden = !rest.hidden;
+        more.textContent = rest.hidden ? label : '접기';
+      } }, label);
+      body.append(rest, more);
+    }
+  };
+  paint();
+  return h('section', { class: 'card' },
+    h('div', { class: 'row between' }, h('h3', null, '집에서 가장 오래 연습한 곡'), h('div', { class: 'presets' }, btns)),
+    h('p', { class: 'muted small' }, '이 칸의 기간은 위쪽 기간 선택과 따로, 오른쪽 버튼으로 골라요.'),
+    body);
+}
+
 async function adminLogs() {
   const q = hashQuery();
   const today = ymd(Date.now());
@@ -916,7 +961,9 @@ async function adminLogs() {
   const toStr = q.get('to') || today;
   const sid = q.get('sid') || '';
   const from = dayStart(fromStr), to = dayStart(toStr) + 86400000;
-  const [allSessions, students, likes, books] = await Promise.all([store.listSessions(from, to), store.listStudents(), store.listLikes().catch(() => []), store.listBooks()]);
+  // 곡 순위는 기간과 상관없이 전체 기록으로 모은다 (기록은 곡·교재가 지워져도 그대로 남는다)
+  const [allSessions, students, likes, books, everSessions] = await Promise.all([store.listSessions(from, to), store.listStudents(), store.listLikes().catch(() => []), store.listBooks(),
+    store.listSessions(0, Date.now() + 86400000, 20000)]);
   // 통계에는 교재를 연 기록만 쓴다 (접속 기록은 연습 시간이 0이라 표에만 보인다)
   const sessions = allSessions.filter((s) => s.kind !== 'visit');
 
@@ -955,8 +1002,7 @@ async function adminLogs() {
   }
   // 집에서 가장 오래 연습한 곡: 집에서 연 기록의 곡별·쪽별 시간 (위에서 학생을 고르면 그 학생만)
   // 학생 선택과 상관없이 전체 학생의 통계로 보여 준다 (학생 이름은 싣지 않는다)
-  const homeSongs = songRanking(sessions.filter((s) => s.mode === 'home'));
-  const maxSong = homeSongs[0]?.sec || 1;
+  const homeEver = everSessions.filter((s) => s.kind !== 'visit' && s.mode === 'home');
   const pageText = (r) => (r.span > 1 ? r.pages.map((p) => `${p.i}/${r.span}쪽 ${fmtSeconds(p.sec)}`).join(' · ') : '');
 
   const songRank = [...songMap.values()].sort((a, b) => b.names.length - a.names.length || a.song.localeCompare(b.song, 'ko'));
@@ -981,26 +1027,7 @@ async function adminLogs() {
           h('span', { class: 'bar-track' }, h('i', { style: { width: Math.max(2, (v.sec / max) * 100) + '%' } }), h('i', { class: 'at-home', style: { width: Math.max(0, (v.home / max) * 100) + '%' } })),
           h('span', { class: 'bar-val' }, fmtMinutes(v.sec), h('small', { class: 'muted' }, ` · 집 ${fmtMinutes(v.home)}`)));
       })) : h('p', { class: 'muted' }, '이 기간에는 기록이 없어요.')),
-    h('section', { class: 'card' }, h('h3', null, '집에서 가장 오래 연습한 곡'),
-      homeSongs.length ? (() => {
-        const row = (r, i) => h('div', { class: 'like-row' },
-          h('span', { class: 'like-rank' }, i + 1),
-          h('div', { class: 'like-main' },
-            h('strong', null, r.title),
-            h('span', { class: 'muted small' }, r.bookTitle),
-            r.span > 1 ? h('span', { class: 'muted small' }, pageText(r)) : null),
-          h('span', { class: 'like-bar time' }, h('i', { style: { width: (r.sec / maxSong) * 100 + '%' } })),
-          h('span', { class: 'like-count time' }, fmtSeconds(r.sec)));
-        const top = h('div', { class: 'like-list' }, homeSongs.slice(0, 10).map(row));
-        if (homeSongs.length <= 10) return top;
-        const rest = h('div', { class: 'like-list rest', hidden: true }, homeSongs.slice(10).map((r, i) => row(r, i + 10)));
-        const more = h('button', { class: 'btn ghost small wide like-more', type: 'button', onclick: () => {
-          rest.hidden = !rest.hidden;
-          more.textContent = rest.hidden ? `펼쳐 보기 (${homeSongs.length - 10}곡 더)` : '접기';
-        } }, `펼쳐 보기 (${homeSongs.length - 10}곡 더)`);
-        return h('div', null, top, rest, more);
-      })()
-        : h('p', { class: 'muted' }, '이 기간에는 집에서 곡을 연습한 기록이 없어요. 곡별 시간은 이번 업데이트 뒤의 기록부터 모여요.')),
+    songCard(homeEver, pageText),
     h('section', { class: 'card' }, h('h3', null, '좋아요를 많이 받은 곡'),
       songRank.length ? h('div', { class: 'like-list' }, songRank.slice(0, 30).map((r, i) => h('div', { class: 'like-row' },
         h('span', { class: 'like-rank' }, i + 1),
