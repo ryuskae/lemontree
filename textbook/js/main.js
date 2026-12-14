@@ -9,6 +9,7 @@ import {
   normName, normBirth, isValidBirth, sortToc, makeBookmark, parseDriveId, fmtDate, fmtMinutes,
   songAt, progressLabel, spotLabel, lastSpot, byOrder, dayStart, ymd,
   pageGroups, practiceRows, lastVisit, exportTable, toCsv, ymdhm, fmtSeconds, songRanking,
+  STATUS_LABEL, manualPatch, autoPatch,
 } from './core.js';
 import { sendToSheet, downloadCsv } from './sheetexport.js';
 
@@ -16,6 +17,7 @@ const app = $('#app');
 let store;
 let session = null;
 let reader = null;
+let loginNotice = ''; // 휴면·사용 중지로 로그아웃되었을 때 로그인 화면에 띄울 안내
 const ACADEMY = config.academyName || '레몬트리';
 const logo = (cls = '') => h('img', { src: 'icons/logo.png', class: 'logo-img ' + cls, alt: '' });
 
@@ -23,8 +25,11 @@ const logo = (cls = '') => h('img', { src: 'icons/logo.png', class: 'logo-img ' 
 async function boot() {
   app.replaceChildren(spinner('불러오는 중…'));
   store = config.firebase ? await import('./store-firebase.js') : await import('./store-demo.js');
-  try { session = await store.init(); } catch { session = null; }
+  try { session = await store.init(); } catch (e) { session = null; loginNotice = e.message || ''; }
+  loginNotice = store.takeBootError?.() || loginNotice;
   window.addEventListener('hashchange', route);
+  // 앱을 켜 둔 채로 휴면이 된 학생도 다시 화면을 볼 때 로그아웃시킨다
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckStudent(); });
   route();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   watchUpdates();
@@ -64,6 +69,12 @@ const goManage = () => { if (isManageUrl()) nav('#/'); else location.href = loca
 const nav = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 const hashQuery = () => new URLSearchParams(location.hash.split('?')[1] || '');
 
+async function recheckStudent() {
+  if (store.currentSession()?.role !== 'student') return true;
+  try { await store.recheck(); return true; }
+  catch (e) { loginNotice = e.message; if (reader) { const r = reader; reader = null; await r.exit(false); } viewLogin(); return false; }
+}
+
 async function route() {
   if (reader) { const r = reader; reader = null; await r.exit(false); }
   if (applyUpdate()) return;
@@ -81,6 +92,7 @@ async function route() {
     }
     return isManageUrl() ? viewKioskManage() : viewKiosk();
   }
+  if (!(await recheckStudent())) return;
   if (parts[0] === 'read' && parts[1]) return viewRead({ bookId: parts[1], sid: session.uid, role: 'student' });
   return viewStudentHome(session.uid, 'student');
 }
@@ -93,11 +105,11 @@ function shell(...kids) { app.replaceChildren(h('div', { class: 'page' }, demoBa
 
 // ---------------- 로그인 ----------------
 // 학생 로그인 칸 (집에서 쓰는 로그인 화면과 학원 태블릿이 함께 쓴다)
-function studentLoginForm(submit) {
+function studentLoginForm(submit, notice = '') {
   const name = h('input', { class: 'input big', placeholder: '예: 김민준', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'next' });
   // '03/15'처럼 빗금을 넣어도 숫자만 남겨 0315로 읽는다
   const birth = h('input', { class: 'input big', placeholder: '예: 0315', inputmode: 'numeric', maxlength: 5, autocomplete: 'off', enterkeyhint: 'go' });
-  const msg = h('p', { class: 'form-msg' });
+  const msg = h('p', { class: 'form-msg' }, notice);
   const go = h('button', { class: 'btn primary big wide', type: 'submit' }, '들어가기');
   name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); birth.focus(); } });
   return h('form', { class: 'login-form', onsubmit: async (e) => {
@@ -119,7 +131,8 @@ function studentLoginForm(submit) {
 }
 
 function viewLogin() {
-  const form = studentLoginForm(async (n, b) => { session = await store.loginStudent(n, b); writeVisit(null); nav('#/'); });
+  const form = studentLoginForm(async (n, b) => { session = await store.loginStudent(n, b); writeVisit(null); nav('#/'); }, loginNotice);
+  loginNotice = '';
 
   // 관리 주소(?manage)로 열었을 때만 선생님 로그인과 학원 태블릿 등록이 보인다
   const panel = isManageUrl()
@@ -406,7 +419,7 @@ async function adminStudents() {
     const last = lastVisit(sessions, s.id, s.lastSeen);
     const sec = last ? last.seconds : 0;
     return h('tr', { class: s.active ? '' : 'inactive', onclick: () => nav(`#/admin/student/${s.id}`) },
-      h('td', { class: 'strong' }, s.name, s.active ? '' : h('span', { class: 'pill' }, '중지')),
+      h('td', { class: 'strong' }, s.name, s.active ? '' : h('span', { class: 'pill' }, s.dormant ? '휴면' : '중지')),
       h('td', null, trackLines(s, books, cats, allProg[s.id])),
       h('td', { class: 'nowrap' }, h('span', { class: 'seen-cell' }, fmtDate(s.lastSeen || last?.at), placeBadge(last?.mode))),
       h('td', { class: 'nowrap' }, sec ? fmtMinutes(sec) : h('span', { class: 'muted' }, '0분')),
@@ -415,6 +428,7 @@ async function adminStudents() {
   adminShell('students',
     h('div', { class: 'page-head' }, h('h2', null, `학생 ${students.filter((s) => s.active).length}명`),
       h('button', { class: 'btn primary', onclick: () => nav('#/admin/new-student') }, icon('plus'), '학생 추가')),
+    unmatchedNotice(students),
     h('section', { class: 'card flush' },
       students.length
         ? h('div', { class: 'table-wrap' }, h('table', { class: 'table clickable' },
@@ -494,6 +508,25 @@ async function adminNewStudent() {
   setTimeout(() => name.focus(), 50);
 }
 
+// 출석부에서 이름·생일로 찾지 못한 학생 (스크립트가 sheetStatus를 'none'으로 적는다)
+function unmatchedNotice(students) {
+  const miss = students.filter((s) => s.sheetStatus === 'none');
+  if (!miss.length) return null;
+  return h('div', { class: 'notice warn' },
+    `출석부에서 찾지 못한 학생 ${miss.length}명: ${miss.map((s) => s.name).join(', ')}. `,
+    '출석부의 Name과 birthday(월·일)가 앱의 이름·생일과 같은지 확인해 주세요. 찾지 못한 학생의 계정은 출석부와 상관없이 지금 상태를 유지해요.');
+}
+
+// 계정 스위치 아래에 적는 출석부 연동 상태
+function syncLine(st) {
+  const sync = st.sheetSync ? ` · ${fmtDate(st.sheetSync)} 확인` : '';
+  if (st.sheetStatus == null) return '출석부와 아직 연결되지 않았어요.';
+  const sheet = `출석부: ${STATUS_LABEL[st.sheetStatus] ?? st.sheetStatus}${sync}`;
+  if (st.manual) return `${sheet} · 선생님이 직접 ${st.manual.active ? '열어' : '닫아'} 두었어요. 출석부의 Status가 바뀌면 그때부터 다시 출석부를 따라요.`;
+  if (st.sheetStatus === 'none') return `${sheet} · 출석부와 상관없이 지금 상태를 유지해요.`;
+  return `${sheet} · 출석부를 따라 자동으로 ${st.active ? '열려' : '휴면 처리되어'} 있어요.`;
+}
+
 async function adminStudent(id) {
   const since30 = Date.now() - 30 * 86400000;
   let [st, books, cats, prog, birthVal, sessions, likes] = await Promise.all([
@@ -514,7 +547,17 @@ async function adminStudent(id) {
     h('a', { class: 'back-link', href: '#/admin/students' }, icon('back'), '학생 목록'),
     h('section', { class: 'card' },
       h('div', { class: 'row between' }, h('h2', null, st.name),
-        toggleSwitch({ checked: st.active, label: '계정', onText: '사용', offText: '사용 중지', onChange: async (on) => { await store.updateStudent(id, { active: on }); toast(on ? '사용으로 바꿨어요.' : '사용 중지했어요. 이 학생은 로그인할 수 없어요.'); } })),
+        toggleSwitch({ checked: st.active, label: '계정', onText: '사용', offText: st.dormant ? '휴면' : '사용 중지', onChange: async (on) => {
+          await store.updateStudent(id, manualPatch(st, on));
+          toast(on ? '사용으로 바꿨어요.' : '사용 중지했어요. 이 학생은 로그인할 수 없어요.');
+          adminStudent(id);
+        } })),
+      h('div', { class: 'row sync-line' }, h('span', { class: 'muted small' }, syncLine(st)),
+        st.manual ? h('button', { class: 'btn small', onclick: async (e) => {
+          busy(e.target, true);
+          try { await store.updateStudent(id, autoPatch(st)); toast('이제 출석부를 따라요.', 'good'); adminStudent(id); }
+          catch (err) { toast(err.message, 'bad'); busy(e.target, false); }
+        } }, '출석부 따르기') : null),
       h('div', { class: 'row' }, h('span', { class: 'muted' }, '생일(로그인 번호)'), birthInput,
         h('button', { class: 'btn small', onclick: async (e) => {
           const b = normBirth(birthInput.value);

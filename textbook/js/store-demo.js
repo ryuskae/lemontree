@@ -1,9 +1,9 @@
 // 체험 모드 저장소: 이 브라우저의 localStorage에만 저장되는 시험용 데이터
 // Firebase 저장소(store-firebase.js)와 똑같은 함수들을 제공한다.
 
-import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId } from './core.js';
+import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId, closedMessage } from './core.js';
 
-const KEY = 'lt-demo-v2';
+const KEY = 'lt-demo-v3';
 const SESSION_KEY = 'lt-demo-session';
 
 const DEMO_TOC = [
@@ -27,9 +27,10 @@ function seed() {
     students: {
       s1: { name: '민준', active: true, tracks: { c1: 'b1', c2: 'b3' }, visible: ['b1', 'b2', 'b3'], lastSeen: now - day, createdAt: now - 30 * day },
       s2: { name: '서연', active: true, tracks: { c1: 'b1' }, visible: ['b1'], lastSeen: now - 3 * day, createdAt: now - 20 * day },
-      s3: { name: '지호', active: true, tracks: {}, visible: [], lastSeen: null, createdAt: now - 2 * day },
+      s3: { name: '지호', active: true, tracks: {}, visible: [], lastSeen: null, createdAt: now - 2 * day, sheetStatus: '0' },
+      s4: { name: '하은', active: false, dormant: true, sheetStatus: '1', tracks: {}, visible: [], lastSeen: now - 40 * day, createdAt: now - 90 * day },
     },
-    secrets: { s1: { birth: '0315' }, s2: { birth: '1102' }, s3: { birth: '0707' } },
+    secrets: { s1: { birth: '0315' }, s2: { birth: '1102' }, s3: { birth: '0707' }, s4: { birth: '0520' } },
     books: {
       b1: { title: '체험용 일렉기타 1권', categoryId: 'c1', order: 1, src: 'samples/demo-book.pdf', toc: DEMO_TOC, tocPages: 12, numPages: 12, coverSingle: true, downloadable: true, createdAt: now - 30 * day },
       b4: { title: '체험용 일렉기타 2권', categoryId: 'c1', order: 2, src: 'samples/demo-book.pdf', toc: DEMO_TOC, tocPages: 12, numPages: 12, coverSingle: true, downloadable: false, createdAt: now - 30 * day },
@@ -89,7 +90,7 @@ export async function loginStudent(name, birth) {
   const n = normName(name), b = normBirth(birth);
   const id = Object.keys(db.students).find((k) => normName(db.students[k].name) === n);
   if (!id || db.secrets[id]?.birth !== b) throw new Error('이름이나 생일이 맞지 않습니다.');
-  if (!db.students[id].active) throw new Error('지금은 사용할 수 없는 계정입니다. 선생님께 문의해 주세요.');
+  if (!db.students[id].active) throw new Error(closedMessage(db.students[id]));
   return setSession({ role: 'student', uid: id, name: db.students[id].name });
 }
 
@@ -98,7 +99,7 @@ export async function verifyStudent(name, birth) {
   const n = normName(name), b = normBirth(birth);
   const id = Object.keys(db.students).find((k) => normName(db.students[k].name) === n);
   if (!id || db.secrets[id]?.birth !== b) throw new Error('이름이나 생일이 맞지 않습니다.');
-  if (!db.students[id].active) throw new Error('지금은 사용할 수 없는 계정입니다. 선생님께 문의해 주세요.');
+  if (!db.students[id].active) throw new Error(closedMessage(db.students[id]));
   return id;
 }
 
@@ -120,6 +121,11 @@ export async function registerKiosk(password) {
 }
 
 export async function logout() { setSession(null); }
+export async function recheck() {
+  if (session?.role !== 'student') return;
+  const st = db.students[session.uid];
+  if (!st || !st.active) { setSession(null); throw new Error(closedMessage(st)); }
+}
 
 // 학생
 export async function listStudents() {
@@ -141,7 +147,11 @@ export async function addStudent(name, birth) {
   save();
   return id;
 }
-export async function updateStudent(id, patch) { Object.assign(db.students[id], clone(patch)); save(); }
+export async function updateStudent(id, patch) {
+  const st = db.students[id];
+  for (const [k, v] of Object.entries(clone(patch))) { if (v === null) delete st[k]; else st[k] = v; }
+  save();
+}
 export async function getBirth(id) { return db.secrets[id]?.birth || ''; }
 export async function setBirth(id, birth) { db.secrets[id] = { birth: normBirth(birth) }; save(); }
 export async function touchStudent(id) { if (db.students[id]) { db.students[id].lastSeen = Date.now(); save(); } }

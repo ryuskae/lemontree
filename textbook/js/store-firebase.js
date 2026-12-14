@@ -10,10 +10,10 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, writeBatch,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, startAfter,
-  serverTimestamp,
+  serverTimestamp, deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { config } from './config.js';
-import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId } from './core.js';
+import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId, closedMessage } from './core.js';
 
 export const demo = false;
 
@@ -55,6 +55,8 @@ const plain = (snap) => {
 };
 
 let session = null;
+let bootError = ''; // 앱을 켤 때 휴면·사용 중지로 로그아웃된 경우의 안내
+export const takeBootError = () => { const m = bootError; bootError = ''; return m; };
 
 async function resolveSession(user) {
   if (!user) return null;
@@ -69,7 +71,7 @@ async function resolveSession(user) {
     const s = await getDoc(doc(db, 'students', user.uid));
     if (!s.exists() || !s.data().active) {
       await signOut(auth);
-      throw new Error('지금은 사용할 수 없는 계정입니다. 선생님께 문의해 주세요.');
+      throw new Error(closedMessage(s.exists() ? s.data() : null));
     }
     return { role: 'student', uid: user.uid, name: s.data().name };
   }
@@ -90,7 +92,7 @@ export function init() {
   return new Promise((resolve) => {
     const off = onAuthStateChanged(auth, async (user) => {
       off();
-      try { session = await resolveSession(user); } catch { session = null; }
+      try { session = await resolveSession(user); } catch (e) { session = null; if (!e.code) bootError = e.message; }
       resolve(session);
     });
   });
@@ -127,7 +129,7 @@ export async function verifyStudent(name, birth) {
     throw e;
   }
   const s = await getDoc(doc(db, 'students', uid));
-  if (!s.exists() || !s.data().active) throw new Error('지금은 사용할 수 없는 계정입니다. 선생님께 문의해 주세요.');
+  if (!s.exists() || !s.data().active) throw new Error(closedMessage(s.exists() ? s.data() : null));
   return uid;
 }
 
@@ -175,6 +177,17 @@ export async function checkKioskPassword(password) {
 
 export async function logout() { await signOut(auth); session = null; }
 
+// 로그인해 둔 학생 계정이 그사이 휴면·사용 중지가 되었는지 확인한다 (인터넷이 끊겼으면 그냥 넘어간다)
+export async function recheck() {
+  if (session?.role !== 'student') return;
+  const s = await getDoc(doc(db, 'students', session.uid)).catch(() => null);
+  if (s && (!s.exists() || !s.data().active)) {
+    await signOut(auth).catch(() => {});
+    session = null;
+    throw new Error(closedMessage(s.exists() ? s.data() : null));
+  }
+}
+
 // 관리자가 다른 계정을 만들 때 쓰는 보조 인증 (관리자 로그인은 그대로 유지된다)
 async function withSecondaryAuth(fn) {
   const sec = initializeApp(config.firebase, 'secondary-' + Date.now());
@@ -218,7 +231,12 @@ export async function addStudent(name, birth) {
   await withTimeout(batch.commit());
   return uid;
 }
-export async function updateStudent(id, patch) { await updateDoc(doc(db, 'students', id), patch); }
+export async function updateStudent(id, patch) {
+  // null은 필드를 지운다 (선생님 설정을 없애고 출석부를 따르게 할 때)
+  const p = {};
+  for (const [k, v] of Object.entries(patch)) p[k] = v === null ? deleteField() : v;
+  await updateDoc(doc(db, 'students', id), p);
+}
 export async function getBirth(id) {
   const s = await getDoc(doc(db, 'studentSecrets', id));
   return s.exists() ? s.data().birth : '';
