@@ -298,8 +298,8 @@ export function toCsv(table) {
 
 // ---------------- 휴면 계정 (출석부 연동) ----------------
 // 출석부 스크립트가 매일 밤 students 문서에 sheetStatus('0' 재원 · '1' 퇴원 · '' 빈칸 · 'none' 출석부에 없음)와
-// active·dormant를 적는다. 선생님이 계정 스위치를 직접 바꾸면 manual = { active, status }가 남고,
-// 스크립트는 출석부 Status가 그때의 status와 같은 동안 선생님 설정을 그대로 둔다.
+// active·dormant를 적는다. 선생님이 계정 스위치를 직접 바꾸면 manual이 남아 출석부 연동이 꺼지고,
+// 스크립트는 연동이 꺼진 학생의 계정을 건드리지 않는다. 선생님이 연동을 다시 켜면 manual이 지워진다.
 export const DORMANT_MSG = '장기간 불출석으로 계정이 휴면 처리되었습니다. 휴면 계정은 전자 교재를 열람할 수 없습니다. 계정은 출석을 재개한 다음날 자동으로 활성화됩니다.';
 export const STOPPED_MSG = '지금은 사용할 수 없는 계정입니다. 선생님께 문의해 주세요.';
 export const closedMessage = (s) => (s && s.dormant ? DORMANT_MSG : STOPPED_MSG);
@@ -308,11 +308,16 @@ export const closedMessage = (s) => (s && s.dormant ? DORMANT_MSG : STOPPED_MSG)
 export const autoActive = (status) => status === '0';
 export const STATUS_LABEL = { '0': '재원', '1': '퇴원', '': 'Status 빈칸', none: '출석부에 없음' };
 
-// 선생님이 스위치를 직접 바꿀 때 남길 값
-export function manualPatch(s, on) {
-  return { active: on, dormant: false, manual: { active: on, status: s.sheetStatus ?? null, at: Date.now() } };
+// 계정 스위치를 직접 바꿀 때: 연동을 끄고 그 상태로 둔다
+export function manualPatch(on) {
+  return { active: on, dormant: false, manual: { active: on, at: Date.now() } };
 }
-// 선생님 설정을 지우고 출석부를 따르게 할 때의 값 (출석부에서 못 찾은 학생은 지금 상태를 그대로 둔다)
+// 연동 스위치를 끌 때: 지금 계정 상태 그대로 연동만 끈다
+export function syncOffPatch(s) {
+  return { dormant: false, manual: { active: !!s.active, at: Date.now() } };
+}
+// 연동 스위치를 켤 때: 선생님 설정을 지우고 출석부를 바로 따른다
+// (아직 출석부를 읽기 전이거나 출석부에서 못 찾은 학생은 지금 계정 상태를 그대로 둔다)
 export function autoPatch(s) {
   const st = s.sheetStatus;
   if (st == null || st === 'none') return { manual: null, dormant: false };

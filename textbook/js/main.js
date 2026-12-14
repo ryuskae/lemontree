@@ -9,7 +9,7 @@ import {
   normName, normBirth, isValidBirth, sortToc, makeBookmark, parseDriveId, fmtDate, fmtMinutes,
   songAt, progressLabel, spotLabel, lastSpot, byOrder, dayStart, ymd,
   pageGroups, practiceRows, lastVisit, exportTable, toCsv, ymdhm, fmtSeconds, songRanking,
-  STATUS_LABEL, manualPatch, autoPatch,
+  STATUS_LABEL, manualPatch, syncOffPatch, autoPatch,
 } from './core.js';
 import { sendToSheet, downloadCsv } from './sheetexport.js';
 
@@ -419,7 +419,7 @@ async function adminStudents() {
     const last = lastVisit(sessions, s.id, s.lastSeen);
     const sec = last ? last.seconds : 0;
     return h('tr', { class: s.active ? '' : 'inactive', onclick: () => nav(`#/admin/student/${s.id}`) },
-      h('td', { class: 'strong' }, s.name, s.active ? '' : h('span', { class: 'pill' }, s.dormant ? '휴면' : '중지')),
+      h('td', { class: 'strong' }, h('span', { class: 'st-name' }, s.name), s.active ? '' : h('span', { class: 'pill' }, s.dormant ? '휴면' : '중지')),
       h('td', null, trackLines(s, books, cats, allProg[s.id])),
       h('td', { class: 'nowrap' }, h('span', { class: 'seen-cell' }, fmtDate(s.lastSeen || last?.at), placeBadge(last?.mode))),
       h('td', { class: 'nowrap' }, sec ? fmtMinutes(sec) : h('span', { class: 'muted' }, '0분')),
@@ -517,14 +517,14 @@ function unmatchedNotice(students) {
     '출석부의 Name과 birthday(월·일)가 앱의 이름·생일과 같은지 확인해 주세요. 찾지 못한 학생의 계정은 출석부와 상관없이 지금 상태를 유지해요.');
 }
 
-// 계정 스위치 아래에 적는 출석부 연동 상태
+// 연동 스위치 아래에 적는 출석부 상태
 function syncLine(st) {
   const sync = st.sheetSync ? ` · ${fmtDate(st.sheetSync)} 확인` : '';
-  if (st.sheetStatus == null) return '출석부와 아직 연결되지 않았어요.';
+  if (st.manual) return '연동이 꺼져 있어요. 계정은 선생님이 정한 대로 유지되고, 출석부가 바뀌어도 그대로예요.' + (st.sheetStatus != null ? ` (출석부: ${STATUS_LABEL[st.sheetStatus] ?? st.sheetStatus})` : '');
+  if (st.sheetStatus == null) return '출석부를 아직 읽지 않았어요. 매일 새벽 출석부를 읽어 계정을 열고 닫아요.';
   const sheet = `출석부: ${STATUS_LABEL[st.sheetStatus] ?? st.sheetStatus}${sync}`;
-  if (st.manual) return `${sheet} · 선생님이 직접 ${st.manual.active ? '열어' : '닫아'} 두었어요. 출석부의 Status가 바뀌면 그때부터 다시 출석부를 따라요.`;
-  if (st.sheetStatus === 'none') return `${sheet} · 출석부와 상관없이 지금 상태를 유지해요.`;
-  return `${sheet} · 출석부를 따라 자동으로 ${st.active ? '열려' : '휴면 처리되어'} 있어요.`;
+  if (st.sheetStatus === 'none') return `${sheet} · 출석부에서 찾지 못해 지금 상태를 유지해요.`;
+  return `${sheet} · 출석부를 따라 ${st.active ? '사용 중이에요' : '휴면 처리되어 있어요'}.`;
 }
 
 async function adminStudent(id) {
@@ -548,16 +548,16 @@ async function adminStudent(id) {
     h('section', { class: 'card' },
       h('div', { class: 'row between' }, h('h2', null, st.name),
         toggleSwitch({ checked: st.active, label: '계정', onText: '사용', offText: st.dormant ? '휴면' : '사용 중지', onChange: async (on) => {
-          await store.updateStudent(id, manualPatch(st, on));
-          toast(on ? '사용으로 바꿨어요.' : '사용 중지했어요. 이 학생은 로그인할 수 없어요.');
+          await store.updateStudent(id, manualPatch(on));
+          toast(on ? '사용으로 바꾸고 출석부 연동을 껐어요.' : '사용 중지하고 출석부 연동을 껐어요. 이 학생은 로그인할 수 없어요.');
           adminStudent(id);
         } })),
-      h('div', { class: 'row sync-line' }, h('span', { class: 'muted small' }, syncLine(st)),
-        st.manual ? h('button', { class: 'btn small', onclick: async (e) => {
-          busy(e.target, true);
-          try { await store.updateStudent(id, autoPatch(st)); toast('이제 출석부를 따라요.', 'good'); adminStudent(id); }
-          catch (err) { toast(err.message, 'bad'); busy(e.target, false); }
-        } }, '출석부 따르기') : null),
+      h('div', { class: 'sync-box' },
+        toggleSwitch({ checked: !st.manual, label: '출석부와 연동', help: syncLine(st), onText: '켜짐', offText: '꺼짐', onChange: async (on) => {
+          await store.updateStudent(id, on ? autoPatch(st) : syncOffPatch(st));
+          toast(on ? '출석부와 다시 연동했어요.' : '출석부 연동을 껐어요. 계정은 지금 상태로 유지돼요.', on ? 'good' : undefined);
+          adminStudent(id);
+        } })),
       h('div', { class: 'row' }, h('span', { class: 'muted' }, '생일(로그인 번호)'), birthInput,
         h('button', { class: 'btn small', onclick: async (e) => {
           const b = normBirth(birthInput.value);

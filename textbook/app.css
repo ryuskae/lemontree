@@ -586,4 +586,6 @@ button, .tool, .seg, input[type=range] { touch-action: manipulation; }
 .pages-cell { min-width: 160px; max-width: 320px; line-height: 1.4; }
 
 .likes-home { margin-top: 28px; }
-.sync-line { margin-top: 6px; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sync-box { margin: 4px 0 8px; }
+.sync-box .tgl-row { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.table tr.inactive .st-name { text-decoration: line-through; text-decoration-thickness: 1.5px; }

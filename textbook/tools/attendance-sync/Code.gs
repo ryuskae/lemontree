@@ -5,8 +5,8 @@
  *   Status 0 → 계정 사용,  Status 1 또는 빈칸 → 휴면
  * 학생은 이름과 생일의 월·일(앱의 생일 4자리)이 함께 맞아야 같은 사람으로 본다.
  *
- * 선생님이 앱에서 계정 스위치를 직접 바꾼 학생은 그때의 출석부 Status가 그대로인 동안 건드리지 않는다.
- * Status가 바뀌면(예: 퇴원 → 재원) 선생님 설정을 지우고 다시 출석부를 따른다.
+ * 선생님이 앱에서 계정 스위치를 직접 바꾸면 그 학생의 '출석부와 연동'이 꺼진다(manual 필드).
+ * 연동이 꺼진 학생은 계정을 건드리지 않고 출석부 Status만 적어 둔다. 선생님이 앱에서 연동을 다시 켜면 다시 따른다.
  *
  * 설치: 출석부에서 [확장 프로그램 > Apps Script]를 열고 이 파일과 appsscript.json을 붙여 넣은 뒤
  *       함수 목록에서 setup을 한 번 실행한다. 매일 새벽 4시쯤 syncDormant가 돈다.
@@ -50,7 +50,7 @@ function syncDormant() {
     }
   });
   console.log('사용 ' + log.open.length + '명, 휴면 ' + log.dormant.length + '명');
-  console.log('선생님 설정 유지: ' + log.manual.join(', '));
+  console.log('연동 꺼짐(그대로 둠): ' + log.manual.join(', '));
   console.log('출석부에서 찾지 못함: ' + log.none.join(', '));
   if (log.failed.length) console.warn('건너뜀: ' + log.failed.join(' / '));
 }
@@ -96,17 +96,15 @@ function statusFor(rows, birth) {
 
 // ---------- 계정 상태 정하기 (앱의 core.js와 같은 규칙) ----------
 function decide(f, status, now) {
+  const was = { active: !!(f.active && f.active.booleanValue), dormant: !!(f.dormant && f.dormant.booleanValue) };
   let manual = null;
   if (f.manual && f.manual.mapValue) {
     const m = f.manual.mapValue.fields || {};
-    manual = { active: !!(m.active && m.active.booleanValue), status: m.status && 'stringValue' in m.status ? m.status.stringValue : null, at: m.at ? Number(m.at.integerValue || 0) : now };
-    if (manual.status === null) manual.status = status;     // 연동 전에 바꾼 설정: 지금 Status를 기준으로 삼는다
-    else if (manual.status !== status) manual = null;      // Status가 바뀌었으면 다시 출석부를 따른다
+    manual = { active: !!(m.active && m.active.booleanValue), at: m.at ? Number(m.at.integerValue || 0) : now };
   }
-  const was = { active: !!(f.active && f.active.booleanValue), dormant: !!(f.dormant && f.dormant.booleanValue) };
   let active, dormant;
-  if (manual) { active = manual.active; dormant = false; }
-  else if (status === 'none') { active = was.active; dormant = was.dormant; }   // 못 찾은 학생은 그대로 둔다
+  if (manual) { active = was.active; dormant = false; }                       // 연동 꺼짐: 선생님이 정한 대로 둔다
+  else if (status === 'none') { active = was.active; dormant = was.dormant; } // 출석부에서 못 찾은 학생도 그대로 둔다
   else { active = status === '0'; dormant = !active; }
   return { active: active, dormant: dormant, sheetStatus: status, sheetSync: now, manual: manual };
 }
@@ -142,7 +140,6 @@ function patchDoc(path, v, updateTime) {
   // manual을 updateMask에 넣고 본문에서 빼면 필드가 지워진다
   if (v.manual) fields.manual = { mapValue: { fields: {
     active: { booleanValue: v.manual.active },
-    status: { stringValue: v.manual.status },
     at: { integerValue: String(v.manual.at) },
   } } };
   const q = keys.map(function (k) { return 'updateMask.fieldPaths=' + k; }).join('&')
