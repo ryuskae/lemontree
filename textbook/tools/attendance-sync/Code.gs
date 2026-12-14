@@ -8,10 +8,13 @@
  * 선생님이 앱에서 계정 스위치를 직접 바꾸면 그 학생의 '출석부와 연동'이 꺼진다(manual 필드).
  * 연동이 꺼진 학생은 계정을 건드리지 않고 출석부 Status만 적어 둔다. 선생님이 앱에서 연동을 다시 켜면 다시 따른다.
  *
- * 설치: 출석부에서 [확장 프로그램 > Apps Script]를 열고 이 파일과 appsscript.json을 붙여 넣은 뒤
- *       함수 목록에서 setup을 한 번 실행한다. 매일 새벽 4시쯤 syncDormant가 돈다.
+ * 설치: script.google.com에서 새 프로젝트를 만들어 이 파일과 appsscript.json을 붙여 넣고,
+ *       SHEET_ID에 출석부 주소의 ID를 넣은 뒤 함수 목록에서 setup을 한 번 실행한다.
+ *       매일 새벽 4시쯤 syncDormant가 돈다. 출석부는 읽기만 하고 아무것도 쓰지 않는다(읽기 전용 권한).
  */
 const PROJECT_ID = 'lemontree-textbook';
+// 출석부 주소 https://docs.google.com/spreadsheets/d/<이 부분>/edit 의 <이 부분>
+const SHEET_ID = '여기에_출석부_ID';
 const SHEET_NAME = 'List';
 const BASE = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents';
 
@@ -57,7 +60,7 @@ function syncDormant() {
 
 // ---------- 출석부 읽기 ----------
 function readSheet() {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET_NAME);
   if (!sheet) throw new Error(SHEET_NAME + ' 시트를 찾지 못했습니다.');
   const values = sheet.getDataRange().getValues();
   const shown = sheet.getDataRange().getDisplayValues();
