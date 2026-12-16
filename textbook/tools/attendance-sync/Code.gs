@@ -60,21 +60,19 @@ function syncDormant() {
 
 // ---------- 출석부 읽기 ----------
 function readSheet() {
-  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET_NAME);
-  if (!sheet) throw new Error(SHEET_NAME + ' 시트를 찾지 못했습니다.');
-  const values = sheet.getDataRange().getValues();
-  const shown = sheet.getDataRange().getDisplayValues();
-  const head = shown[0].map(function (v) { return String(v).trim(); });
+  // Sheets 고급 서비스로 화면에 보이는 값 그대로 읽는다 (읽기 전용 권한으로 충분하다)
+  const res = Sheets.Spreadsheets.Values.get(SHEET_ID, SHEET_NAME, { valueRenderOption: 'FORMATTED_VALUE' });
+  const rows = res.values || [];
+  if (!rows.length) throw new Error(SHEET_NAME + ' 시트를 읽지 못했습니다. 아무것도 바꾸지 않았습니다.');
+  const head = rows[0].map(function (v) { return String(v).trim(); });
   const iN = head.indexOf('Name'), iB = head.indexOf('birthday'), iS = head.indexOf('Status');
   if (iN < 0 || iB < 0 || iS < 0) throw new Error('Name·birthday·Status 열 이름을 찾지 못했습니다. 아무것도 바꾸지 않았습니다.');
-  const tz = Session.getScriptTimeZone();
+  const cell = function (r, i) { return r[i] == null ? '' : String(r[i]); };
   const byName = {};
-  for (let r = 1; r < values.length; r++) {
-    const name = normName(String(shown[r][iN]));
+  for (let r = 1; r < rows.length; r++) {
+    const name = normName(cell(rows[r], iN));
     if (!name) continue;
-    const b = values[r][iB];
-    const mmdd = b instanceof Date ? Utilities.formatDate(b, tz, 'MMdd') : mmddFromText(String(shown[r][iB]));
-    (byName[name] = byName[name] || []).push({ mmdd: mmdd, status: String(shown[r][iS]).trim() });
+    (byName[name] = byName[name] || []).push({ mmdd: mmddFromText(cell(rows[r], iB)), status: cell(rows[r], iS).trim() });
   }
   if (!Object.keys(byName).length) throw new Error('출석부에 학생이 한 명도 없습니다. 아무것도 바꾸지 않았습니다.');
   return byName;
