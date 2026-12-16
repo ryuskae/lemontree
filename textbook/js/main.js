@@ -9,7 +9,7 @@ import {
   normName, normBirth, isValidBirth, sortToc, makeBookmark, parseDriveId, fmtDate, fmtMinutes,
   songAt, progressLabel, spotLabel, lastSpot, byOrder, dayStart, ymd,
   pageGroups, practiceRows, lastVisit, exportTable, toCsv, ymdhm, fmtSeconds, songRanking,
-  STATUS_LABEL, manualPatch, syncOffPatch, autoPatch,
+  STATUS_LABEL, manualPatch, syncOffPatch, autoPatch, GAMES, nameInitials,
 } from './core.js';
 import { sendToSheet, downloadCsv } from './sheetexport.js';
 
@@ -17,6 +17,7 @@ const app = $('#app');
 let store;
 let session = null;
 let reader = null;
+let leaveGame = null; // 게임 화면을 떠날 때 연결을 끊는다
 let loginNotice = ''; // 휴면·사용 중지로 로그아웃되었을 때 로그인 화면에 띄울 안내
 const ACADEMY = config.academyName || '레몬트리';
 const logo = (cls = '') => h('img', { src: 'icons/logo.png', class: 'logo-img ' + cls, alt: '' });
@@ -77,6 +78,7 @@ async function recheckStudent() {
 
 async function route() {
   if (reader) { const r = reader; reader = null; await r.exit(false); }
+  if (leaveGame) { leaveGame(); leaveGame = null; }
   if (applyUpdate()) return;
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   session = store.currentSession();
@@ -88,12 +90,14 @@ async function route() {
   if (session.role === 'kiosk') {
     if (parts[0] === 'k' && parts[1]) {
       if (parts[2] === 'read' && parts[3]) return viewRead({ bookId: parts[3], sid: parts[1], role: 'kiosk' });
+      if (parts[2] === 'game' && parts[3]) return viewGame({ game: parts[3], sid: parts[1], role: 'kiosk' });
       return viewStudentHome(parts[1], 'kiosk');
     }
     return isManageUrl() ? viewKioskManage() : viewKiosk();
   }
   if (!(await recheckStudent())) return;
   if (parts[0] === 'read' && parts[1]) return viewRead({ bookId: parts[1], sid: session.uid, role: 'student' });
+  if (parts[0] === 'game' && parts[1]) return viewGame({ game: parts[1], sid: session.uid, role: 'student' });
   return viewStudentHome(session.uid, 'student');
 }
 
@@ -320,6 +324,15 @@ async function viewStudentHome(sid, role) {
         icon('chevron', 'book-chev'))))
       : h('p', { class: 'muted' }, '아직 좋아요를 누른 곡이 없어요. 교재에서 마음에 드는 곡에 좋아요를 눌러 보세요.')));
 
+  // 게임: 교재 아래에 늘 보인다
+  const gameHash = (g) => (role === 'kiosk' ? `#/k/${sid}/game/${g}` : `#/game/${g}`);
+  const gamesSection = h('section', { class: 'games-home' },
+    h('h3', { class: 'shelf-title' }, '게임'),
+    h('div', { class: 'game-cards' }, GAMES.map((g) => h('button', { class: 'game-card', onclick: () => nav(gameHash(g.id)) },
+      h('span', { class: 'game-title' }, g.title),
+      h('span', { class: 'muted small' }, g.desc),
+      icon('chevron', 'book-chev')))));
+
   shell(
     // 로그아웃 버튼은 왼쪽 위, 학원 로고는 오른쪽 위
     topbar(
@@ -329,7 +342,57 @@ async function viewStudentHome(sid, role) {
       brand(`${st.name}님`)),
     h('main', { class: 'student-home' },
       h('div', { class: 'home-hello' }, h('h1', null, '오늘도 연습해 볼까요?')),
-      sections.length ? sections : h('div', { class: 'empty' }, '아직 배정된 교재가 없어요. 선생님께 말씀해 주세요.')));
+      sections.length ? sections : h('div', { class: 'empty' }, '아직 배정된 교재가 없어요. 선생님께 말씀해 주세요.'),
+      gamesSection));
+}
+
+// ---------------- 게임 ----------------
+// 게임은 iframe 안에서 열린다. 점수를 쓰는 게임은 postMessage로 점수와 랭킹을 주고받고,
+// 전자 교재가 로그인한 학생(학원 태블릿에서는 고른 학생) 이름으로 저장한다.
+async function viewGame({ game, sid, role }) {
+  const home = role === 'kiosk' ? `#/k/${sid}` : '#/';
+  const g = GAMES.find((x) => x.id === game);
+  if (!g) return nav(home);
+  shell(spinner());
+  const st = await store.getStudent(sid).catch(() => null);
+  if (!st) return nav(home);
+  const initials = nameInitials(st.name);
+  const frame = h('iframe', { class: 'game-frame', src: g.src, title: g.title, allow: 'autoplay; fullscreen' });
+  let score = null;
+
+  const reply = (msg) => frame.contentWindow?.postMessage({ type: 'lt-game', game: g.id, ...msg }, location.origin);
+  async function onMessage(e) {
+    if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
+    const m = e.data || {};
+    if (m.type !== 'lt-game' || m.game !== g.id || !g.scores) return;
+    if (m.action === 'ready') {
+      score = await store.getGameScore(g.id, sid).catch(() => 0);
+      reply({ action: 'init', score, me: initials });
+    } else if (m.action === 'add') {
+      const pts = Math.round(Number(m.points));
+      if (!Number.isFinite(pts) || pts <= 0 || pts > 1000) return;
+      score = (score || 0) + pts;
+      store.addGameScore(g.id, sid, pts, initials).catch(() => toast('점수를 저장하지 못했어요. 인터넷 연결을 확인해 주세요.', 'bad'));
+      reply({ action: 'score', score });
+    } else if (m.action === 'leaderboard') {
+      try {
+        const rows = (await store.listGameScores(g.id))
+          .filter((r) => (r.score || 0) > 0)
+          .sort((a, b) => (b.score || 0) - (a.score || 0) || (a.updatedAt || 0) - (b.updatedAt || 0))
+          .map((r) => ({ initials: r.initials || '?', score: r.score || 0, me: r.sid === sid }));
+        reply({ action: 'leaderboard', rows });
+      } catch { reply({ action: 'leaderboard', error: '랭킹을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.' }); }
+    }
+  }
+  window.addEventListener('message', onMessage);
+  leaveGame = () => window.removeEventListener('message', onMessage);
+
+  app.replaceChildren(h('div', { class: 'game-view' },
+    h('div', { class: 'game-bar' },
+      h('button', { class: 'btn ghost small', onclick: () => nav(home) }, icon('back'), '나가기'),
+      h('strong', null, g.title),
+      h('span', { class: 'muted small' }, `${st.name}님`)),
+    frame));
 }
 
 // ---------------- 교재 보기 ----------------

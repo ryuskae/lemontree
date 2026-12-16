@@ -1,7 +1,7 @@
 // 체험 모드 저장소: 이 브라우저의 localStorage에만 저장되는 시험용 데이터
 // Firebase 저장소(store-firebase.js)와 똑같은 함수들을 제공한다.
 
-import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId, closedMessage } from './core.js';
+import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId, closedMessage, gameScoreId } from './core.js';
 
 const KEY = 'lt-demo-v3';
 const SESSION_KEY = 'lt-demo-session';
@@ -300,3 +300,13 @@ export async function renameSongInfo(book, from, to) {
 }
 
 export async function googleDriveToken() { throw new Error('체험 모드에서는 구글 시트로 보낼 수 없어요. CSV 내려받기를 써 주세요.'); }
+
+// 게임 점수
+export async function getGameScore(game, sid) { return (db.gameScores || {})[gameScoreId(game, sid)]?.score || 0; }
+export async function addGameScore(game, sid, points, initials) {
+  db.gameScores = db.gameScores || {};
+  const k = gameScoreId(game, sid), cur = db.gameScores[k] || { game, sid, score: 0 };
+  db.gameScores[k] = { ...cur, initials, score: (cur.score || 0) + points, updatedAt: Date.now() };
+  save();
+}
+export async function listGameScores(game) { return Object.values(db.gameScores || {}).filter((r) => r.game === game).map(clone); }

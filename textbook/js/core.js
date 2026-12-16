@@ -324,3 +324,26 @@ export function autoPatch(s) {
   const on = autoActive(st);
   return { manual: null, active: on, dormant: !on };
 }
+
+// ---------------- 게임 ----------------
+// scores가 true인 게임만 점수를 저장하고 랭킹을 보여 준다
+export const GAMES = [
+  { id: 'note-hop', title: '음표 홉', desc: '공을 음표에 착지시키며 음표 길이를 익히는 리듬 게임', src: '../note-hop/index.html', scores: false },
+  { id: 'tab-master', title: 'Tab Master Pro', desc: '악보와 타브를 보고 프렛보드에서 음을 짚는 게임', src: 'games/tab-master/index.html', scores: true },
+];
+export const gameScoreId = (game, sid) => `${game}_${sid}`;
+
+// 랭킹에 보이는 이름: 한글은 초성만 (김태민 → ㄱㅌㅁ), 영문은 단어마다 첫 글자
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+export function nameInitials(name) {
+  const s = String(name || '').normalize('NFC').trim();
+  let out = '';
+  for (const word of s.split(/\s+/)) {
+    for (const ch of word) {
+      const c = ch.charCodeAt(0);
+      if (c >= 0xac00 && c <= 0xd7a3) out += CHO[Math.floor((c - 0xac00) / 588)];
+      else if (/[a-z]/i.test(ch)) { out += ch.toUpperCase(); break; }
+    }
+  }
+  return out || '?';
+}

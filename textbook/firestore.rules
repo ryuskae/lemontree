@@ -66,6 +66,15 @@ service cloud.firestore {
       allow delete: if isAdmin() || isKiosk() || (isStudent() && resource.data.sid == request.auth.uid);
     }
 
+    // 게임 점수 (게임마다 학생 한 명에 문서 하나: {게임}_{학생}). 랭킹에는 이름 대신 이니셜만 적는다
+    match /gameScores/{id} {
+      allow read: if isAdmin() || isKiosk() || isStudent();
+      allow create, update: if (isKiosk() || (isStudent() && request.resource.data.sid == request.auth.uid))
+        && id == request.resource.data.game + '_' + request.resource.data.sid
+        && request.resource.data.score is number && request.resource.data.initials is string;
+      allow delete: if isAdmin();
+    }
+
     // 연습 기록
     match /sessions/{id} {
       allow read, delete: if isAdmin();

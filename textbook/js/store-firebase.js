@@ -10,10 +10,10 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, writeBatch,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, startAfter,
-  serverTimestamp, deleteField,
+  serverTimestamp, deleteField, increment,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { config } from './config.js';
-import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId, closedMessage } from './core.js';
+import { normName, normBirth, visibleBookIds, likeId, byOrder, songInfoId, closedMessage, gameScoreId } from './core.js';
 
 export const demo = false;
 
@@ -474,4 +474,19 @@ export async function googleDriveToken() {
   if (!cred?.accessToken) throw new Error('구글 드라이브 권한을 받지 못했어요.');
   sheetToken = { token: cred.accessToken, exp: Date.now() + 50 * 60 * 1000 };
   return sheetToken.token;
+}
+
+// ---------------- 게임 점수 ----------------
+// gameScores/{게임}_{학생}: 랭킹에는 이름 대신 이니셜(initials)만 적어 둔다
+export async function getGameScore(game, sid) {
+  const s = await withTimeout(getDoc(doc(db, 'gameScores', gameScoreId(game, sid))));
+  return s.exists() ? s.data().score || 0 : 0;
+}
+export async function addGameScore(game, sid, points, initials) {
+  await withTimeout(setDoc(doc(db, 'gameScores', gameScoreId(game, sid)),
+    { game, sid, initials, score: increment(points), updatedAt: Date.now() }, { merge: true }));
+}
+export async function listGameScores(game) {
+  const snap = await withTimeout(getDocs(query(collection(db, 'gameScores'), where('game', '==', game))));
+  return snap.docs.map((d) => d.data());
 }
