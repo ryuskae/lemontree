@@ -270,7 +270,6 @@ document.addEventListener('visibilitychange', () => {
 // (그래서 며칠 만에 화면이 켜지거나 앱이 저절로 다시 열려도 로그인 기록이 새로 생기지 않는다)
 const IDLE_LIMIT = 60 * 60 * 1000;
 const IDLE_KEY = 'lt-kiosk-active';
-const IDLE_MSG = '1시간 넘게 사용하지 않아 로그아웃되었어요. 다시 로그인해 주세요.';
 let lastActive = Number(localStorage.getItem(IDLE_KEY)) || Date.now();
 let lastSaved = 0;
 function markActive() {
@@ -298,7 +297,6 @@ async function idleCheck() {
   if (leaveGame) { leaveGame(); leaveGame = null; }
   await store.logout().catch(() => {});
   session = null;
-  loginNotice = IDLE_MSG;
   if (location.hash === '#/' || location.hash === '') viewLogin(); else nav('#/');
   return true;
 }
