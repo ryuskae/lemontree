@@ -88,6 +88,8 @@ async function route() {
     return viewAdmin(parts);
   }
   if (session.role === 'kiosk') {
+    if (parts[0] === 'k' && parts[1] && kioskIdleCheck()) return;
+    if (parts[0] === 'k' && parts[1]) markActive();
     if (parts[0] === 'k' && parts[1]) {
       if (parts[2] === 'read' && parts[3]) return viewRead({ bookId: parts[3], sid: parts[1], role: 'kiosk' });
       if (parts[2] === 'game' && parts[3]) return viewGame({ game: parts[3], sid: parts[1], role: 'kiosk' });
@@ -260,6 +262,35 @@ document.addEventListener('visibilitychange', () => {
   else if (v.hiddenAt) writeVisit({ sid: v.sid, at: v.at });
 });
 
+// ---------------- 학원 태블릿: 1시간 동안 손대지 않으면 학생을 내보낸다 ----------------
+// 마지막으로 화면을 만진 시각을 기기에 적어 두므로, 태블릿이 꺼졌다 켜지거나 앱이 새로 열려도 이어서 판단한다.
+const KIOSK_IDLE = 60 * 60 * 1000;
+const IDLE_KEY = 'lt-kiosk-active';
+let lastActive = Number(localStorage.getItem(IDLE_KEY)) || Date.now();
+let lastSaved = 0;
+function markActive() {
+  lastActive = Date.now();
+  if (lastActive - lastSaved > 30000) { lastSaved = lastActive; try { localStorage.setItem(IDLE_KEY, String(lastActive)); } catch { /* 저장 공간이 없으면 넘어간다 */ } }
+}
+for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, markActive, { capture: true, passive: true });
+// 같은 사이트의 화면(게임)을 iframe으로 열 때, 그 안에서 만진 것도 센다
+function watchFrameActivity(frame) {
+  frame.addEventListener('load', () => {
+    try { for (const ev of ['pointerdown', 'keydown', 'touchstart']) frame.contentWindow.addEventListener(ev, markActive, { capture: true, passive: true }); } catch { /* 다른 사이트 화면이면 넘어간다 */ }
+  });
+}
+// 학생 화면(#/k/…)에 1시간 넘게 머물러 있었으면 학생 고르는 첫 화면으로 돌아간다
+function kioskIdleCheck() {
+  if (store.currentSession()?.role !== 'kiosk' || !location.hash.startsWith('#/k/')) return false;
+  if (Date.now() - lastActive < KIOSK_IDLE) return false;
+  writeVisit(null);
+  markActive();
+  nav('#/');
+  return true;
+}
+setInterval(kioskIdleCheck, 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kioskIdleCheck(); });
+
 // ---------------- 학생 홈: 카테고리별 내 교재 ----------------
 async function viewStudentHome(sid, role) {
   shell(spinner());
@@ -358,6 +389,7 @@ async function viewGame({ game, sid, role }) {
   if (!st) return nav(home);
   const initials = nameInitials(st.name);
   const frame = h('iframe', { class: 'game-frame', src: g.src, title: g.title, allow: 'autoplay; fullscreen' });
+  watchFrameActivity(frame);
   let score = null;
 
   const reply = (msg) => frame.contentWindow?.postMessage({ type: 'lt-game', game: g.id, ...msg }, location.origin);

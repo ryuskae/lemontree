@@ -189,12 +189,60 @@
     .lb-row.my-row { background: rgba(0,240,255,0.15); font-weight: 900; color: var(--color-primary); border-radius: 8px; }
 
     .db-warning { display: none; }
+
+    /* ===== 전자 교재와 같은 밝은 디자인 ===== */
+    :root {
+        --bg: #f4f4f1; --surface: #ffffff; --ink: #141414; --ink-2: #3b3b38; --muted: #8a8a84;
+        --line: #e6e6e0; --line-2: #d9d9d2; --yellow: #ffd43b; --yellow-strong: #fcc419; --yellow-soft: #fff5cc;
+        --red: #ef4458; --good: #1f7a4d; --stage: #ebebe6;
+        --color-primary: #fcc419; --color-secondary: #3b3b38; --color-success: #1f7a4d; --color-error: #ef4458;
+        --font-main: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    }
+    body { background: var(--bg); animation: none; padding: 16px; color: var(--ink); letter-spacing: -0.01em; }
+    .blob1, .blob2 { display: none; }
+    .glass-panel { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid var(--line); border-radius: 22px;
+        box-shadow: 0 1px 2px rgba(20,20,20,.04), 0 8px 24px rgba(20,20,20,.06); }
+    .game-container.glass-panel { background: transparent; border: 0; box-shadow: none; padding: 0; color: var(--ink); gap: 16px; }
+    .top-menu-bar { padding: 14px 20px; }
+    .header-content h1 { font-size: 22px; font-weight: 800; letter-spacing: 0; text-shadow: none; color: var(--ink); }
+    .header-content .subtitle { color: var(--muted); font-weight: 600; letter-spacing: 0; }
+    .control-group label { color: var(--ink-2); text-shadow: none; }
+    select { background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); border-radius: 12px; padding: 9px 12px; backdrop-filter: none; }
+    select option { background: #fff; color: var(--ink); }
+    .btn-primary { background: var(--yellow); color: var(--ink); border-radius: 14px; font-weight: 800; box-shadow: none; padding: 10px 22px; }
+    .btn-primary:hover { box-shadow: none; background: var(--yellow-strong); }
+    .score-card { background: var(--yellow-soft); border: 0; border-radius: 14px; }
+    .score-label { color: var(--ink-2); }
+    .score-value { color: var(--ink); text-shadow: none; font-weight: 800; }
+    .btn-leaderboard, .btn-outline { background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); border-radius: 12px;
+        font-weight: 700; text-shadow: none; backdrop-filter: none; }
+    .btn-leaderboard:hover, .btn-outline:hover { background: var(--bg); }
+    .note-text-display { color: var(--ink); text-shadow: none; font-size: 19px; font-weight: 800; margin-top: 0; }
+    .white-paper { border: 1px solid var(--line); box-shadow: none; border-radius: 22px; }
+    .section-label { color: var(--ink-2); text-shadow: none; letter-spacing: 0; display: flex; align-items: center; gap: 8px; }
+    .section-label::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--yellow); }
+    .chord-name-display { color: var(--ink); text-shadow: none; font-weight: 800; }
+    .tab-chord-name { color: var(--ink-2); text-shadow: none; }
+    .note-wrapper.playing .note-head { background-color: var(--yellow-strong); box-shadow: none; }
+    .guitar-area-wrapper { background: var(--stage); border: 1px solid var(--line); border-radius: 22px; }
+    .guitar-area-wrapper::-webkit-scrollbar-thumb { background: var(--line-2); }
+    .open-string-label { color: var(--ink-2); }
+    .guitar-container { box-shadow: 0 8px 20px rgba(20,20,20,.18); }
+    .string-cell:hover { background-color: rgba(255, 212, 59, 0.25); }
+    .realistic-finger { box-shadow: 2px 6px 14px rgba(0,0,0,0.35); }
+    .answer-marker { background-color: var(--red); border-color: #fff; box-shadow: 0 0 0 2px var(--red); }
+    .modal-overlay { background: rgba(20, 20, 20, 0.35); backdrop-filter: none; }
+    .modal-content { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 8px 24px rgba(20,20,20,.12); }
+    .modal-header h2 { color: var(--ink); font-size: 20px; }
+    .btn-close { color: var(--ink-2); }
+    .leaderboard-list::-webkit-scrollbar-thumb { background: var(--line-2); }
+    .lb-row { border-bottom: 1px solid var(--line); }
+    .lb-row.header { color: var(--muted); border-bottom: 1px solid var(--line-2); font-weight: 700; }
+    .lb-row.my-row { background: var(--yellow-soft); color: var(--ink); font-weight: 800; border-radius: 10px; }
 </style>
 </head>
 <body>
 
-<div class="blob1"></div>
-<div class="blob2"></div>
 
 <div class="game-container glass-panel">
     
@@ -210,10 +258,9 @@
                 <select id="opt-mode">
                     <option value="1">멜로디 (단음)</option>
                     <option value="2">2화음 (파워코드)</option>
-                    <option value="3">3화음 (트라이어드)</option>
-                    <option value="4">4화음 (기본/7th)</option>
-                    <option value="5">5화음 (오픈/바레)</option>
-                    <option value="6">6화음 (풀 스트럼)</option>
+                    <option value="basic">기본 코드</option>
+                    <option value="barre">바레 코드</option>
+                    <option value="applied">응용 코드</option>
                 </select>
             </div>
             <div class="control-group">
@@ -225,7 +272,7 @@
                     <option value="0-15" selected>전체 프렛</option>
                 </select>
             </div>
-            <button id="btn-start" class="btn-primary">시작하기 🎸</button>
+            <button id="btn-start" class="btn-primary">시작하기</button>
         </div>
 
         <div class="score-area">
@@ -233,7 +280,7 @@
                 <span class="score-label">누적 점수</span>
                 <span class="score-value" id="cumulative-score">0</span>
             </div>
-            <button class="btn-leaderboard" onclick="openLeaderboard()">🏆 랭킹</button>
+            <button class="btn-leaderboard" onclick="openLeaderboard()">랭킹</button>
         </div>
     </div>
 
@@ -241,7 +288,7 @@
 
     <div>
         <div class="section-header">
-            <span class="section-label">오선 악보 (Standard Notation)</span>
+            <span class="section-label">오선 악보</span>
         </div>
         <div class="staff-container white-paper">
             <div class="staff-lines-bg" id="staff-lines-bg">
@@ -258,7 +305,7 @@
 
     <div id="tab-module">
         <div class="section-header">
-            <span class="section-label">타브 악보 (TAB)</span>
+            <span class="section-label">타브 악보</span>
             <button id="btn-toggle-tab" class="btn-outline">타브 악보 숨기기</button>
         </div>
         <div id="tab-wrapper" class="white-paper">
@@ -302,7 +349,7 @@
 <div class="modal-overlay" id="leaderboard-modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h2>🏆 명예의 전당</h2>
+            <h2>랭킹</h2>
             <button class="btn-close" onclick="closeLeaderboard()">&times;</button>
         </div>
         <div class="leaderboard-list">
@@ -489,6 +536,106 @@
         { name: "A5 (Power)", notes: [{s:6,f:5},{s:5,f:7}] }
     ];
 
+    // === 코드 연습: 기본 코드 · 바레 코드 · 응용 코드 ===
+    // 운지는 6번 줄부터 1번 줄까지 프렛 번호로 적는다 (null은 치지 않는 줄)
+    const QUALITY = {  // 근음에서 반음 수 → 몇 도 음인지 (음이름 철자를 정할 때 쓴다)
+        '':      { 0:1, 4:3, 7:5 },
+        'm':     { 0:1, 3:3, 7:5 },
+        '7':     { 0:1, 4:3, 7:5, 10:7 },
+        'm7':    { 0:1, 3:3, 7:5, 10:7 },
+        'maj7':  { 0:1, 4:3, 7:5, 11:7 },
+        'sus2':  { 0:1, 2:2, 7:5 },
+        'sus4':  { 0:1, 5:4, 7:5 },
+        '7sus4': { 0:1, 5:4, 7:5, 10:7 },
+        '6':     { 0:1, 4:3, 7:5, 9:6 },
+        'add9':  { 0:1, 2:2, 4:3, 7:5 },
+        'dim':   { 0:1, 3:3, 6:5 },
+        'dim7':  { 0:1, 3:3, 6:5, 9:7 },
+        'm7(♭5)':{ 0:1, 3:3, 6:5, 10:7 },
+        'aug':   { 0:1, 4:3, 8:5 },
+    };
+    const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+    const LETTER_PC = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
+    const ROOTS_MAJOR = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'A♭', 'A', 'B♭', 'B'];
+    const ROOTS_MINOR = ['C', 'C#', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B♭', 'B'];
+    const MINORISH = new Set(['m', 'm7', 'dim', 'dim7', 'm7(♭5)']);
+    const rootName = (pc, q) => (MINORISH.has(q) ? ROOTS_MINOR : ROOTS_MAJOR)[((pc % 12) + 12) % 12];
+
+    const shape = (root, q, frets) => ({ root, q, name: root + q, notes: frets.map((f, i) => f == null ? null : { s: 6 - i, f }).filter(Boolean) });
+
+    const BASIC_CHORDS = [
+        shape('A', '', [null,0,2,2,2,0]),  shape('A', '7', [null,0,2,0,2,0]),  shape('A', 'm', [null,0,2,2,1,0]),
+        shape('B', '', [null,2,4,4,4,2]),  shape('B', '7', [null,2,1,2,0,2]),
+        shape('C', '', [null,3,2,0,1,0]),  shape('C', '7', [null,3,2,3,1,0]),
+        shape('D', '', [null,null,0,2,3,2]), shape('D', '7', [null,null,0,2,1,2]), shape('D', 'm', [null,null,0,2,3,1]),
+        shape('E', '', [0,2,2,1,0,0]),     shape('E', '7', [0,2,0,1,0,0]),     shape('E', 'm', [0,2,2,0,0,0]),
+        shape('F', '', [1,3,3,2,1,1]),     shape('F', '7', [1,3,1,2,1,1]),
+        shape('G', '', [3,2,0,0,0,3]),     shape('G', '7', [3,2,0,0,0,1]),
+    ];
+    const BASIC_NAMES = new Set(BASIC_CHORDS.map(c => c.name));
+
+    // 옮겨 잡는 코드 폼: 6번 줄 근음(E 폼)과 5번 줄 근음(A 폼). 숫자는 근음 프렛에서 몇 칸 떨어졌는지
+    const E_FORM = {
+        '': [0,2,2,1,0,0], 'm': [0,2,2,0,0,0], '7': [0,2,0,1,0,0], 'm7': [0,2,0,0,0,0],
+        'sus4': [0,2,2,2,0,0], '7sus4': [0,2,0,2,0,0], 'maj7': [0,null,1,1,0,null],
+        'dim7': [0,null,-1,0,-1,null], 'm7(♭5)': [0,null,0,0,-1,null],
+    };
+    const A_FORM = {
+        '': [null,0,2,2,2,0], 'm': [null,0,2,2,1,0], '7': [null,0,2,0,2,0], 'm7': [null,0,2,0,1,0],
+        'maj7': [null,0,2,1,2,0], 'sus2': [null,0,2,2,0,0], 'sus4': [null,0,2,2,3,0], '7sus4': [null,0,2,0,3,0],
+        '6': [null,0,2,2,2,2], 'dim': [null,0,1,2,1,null], 'dim7': [null,0,1,-1,1,null],
+        'm7(♭5)': [null,0,1,0,1,null], 'aug': [null,0,-1,-2,-2,null],
+    };
+    function movable(forms, rootString, qualities) {
+        const out = [];
+        for (const q of qualities) {
+            const offs = forms[q];
+            const lo = Math.min(...offs.filter(o => o != null)), hi = Math.max(...offs.filter(o => o != null));
+            for (let r = 1; r <= TOTAL_FRETS; r++) {
+                if (r + lo < 1 || r + hi > TOTAL_FRETS) continue;
+                const pc = stringBaseMidi[rootString] + r;
+                out.push(shape(rootName(pc, q), q, offs.map(o => o == null ? null : r + o)));
+            }
+        }
+        return out;
+    }
+    const BARRE_CHORDS = [
+        ...movable(E_FORM, 6, ['', 'm', '7', 'm7']),
+        ...movable(A_FORM, 5, ['', 'm', '7', 'm7']),
+    ].filter(c => !BASIC_NAMES.has(c.name));
+    const APPLIED_CHORDS = [
+        shape('A', 'sus2', [null,0,2,2,0,0]), shape('A', 'sus4', [null,0,2,2,3,0]), shape('A', '7sus4', [null,0,2,0,3,0]),
+        shape('D', 'sus2', [null,null,0,2,3,0]), shape('D', 'sus4', [null,null,0,2,3,3]),
+        shape('E', 'sus4', [0,2,2,2,0,0]), shape('E', '7sus4', [0,2,0,2,0,0]),
+        shape('C', 'maj7', [null,3,2,0,0,0]), shape('F', 'maj7', [null,null,3,2,1,0]), shape('A', 'maj7', [null,0,2,1,2,0]),
+        shape('C', 'add9', [null,3,2,0,3,0]), shape('C', 'aug', [null,3,2,1,1,0]),
+        ...movable(E_FORM, 6, ['sus4', '7sus4', 'maj7', 'dim7', 'm7(♭5)']),
+        ...movable(A_FORM, 5, ['maj7', 'sus2', 'sus4', '7sus4', '6', 'dim', 'dim7', 'm7(♭5)', 'aug']),
+    ];
+    const CHORD_SETS = {
+        basic:   { chords: BASIC_CHORDS,   label: '기본 코드', weight: 1 },
+        barre:   { chords: BARRE_CHORDS,   label: '바레 코드', weight: 1.5 },
+        applied: { chords: APPLIED_CHORDS, label: '응용 코드', weight: 2 },
+    };
+
+    // 코드 구성음의 음이름 철자: 근음 글자에서 몇 도 위인지로 글자를 정하고, 남는 반음을 올림·내림표로 적는다
+    const ACC_SIGN = { '-2': '♭♭', '-1': '♭', '1': '#', '2': 'x' };
+    function spelledNote(midi, chord) {
+        const rootLetter = chord.root[0];
+        const rootAcc = chord.root.includes('#') ? 1 : chord.root.includes('♭') ? -1 : 0;
+        const rootPc = LETTER_PC[rootLetter] + rootAcc;
+        const iv = (((midi - rootPc) % 12) + 12) % 12;
+        const degree = QUALITY[chord.q][iv];
+        if (!degree) return getNoteInfo(midi);
+        const letter = LETTERS[(LETTERS.indexOf(rootLetter) + degree - 1) % 7];
+        let acc = ((midi - LETTER_PC[letter]) % 12 + 12) % 12;
+        if (acc > 6) acc -= 12;
+        const natural = midi - acc;
+        const notationOctave = Math.floor(natural / 12);   // 기타 악보는 실음보다 한 옥타브 높게 적는다
+        const step = stepBase[letter] + (notationOctave - 4) * 7;
+        return { midi, noteName: letter + (ACC_SIGN[acc] || ''), acc: ACC_SIGN[acc] || '', y: 75 - step * 7.5 };
+    }
+
     const C_MAJOR_SCALE_PITCHES = [40,41,43,45,47,48,50,52,53,55,57,59,60,62,64,65,67,69,71,72,74,76,77];
 
     let currentProblem = [];
@@ -605,17 +752,18 @@
         const notationOctave = guitarOctave + 1;
         const step = stepBase[baseLetter] + (notationOctave - 4) * 7;
         const y = 75 - (step * 7.5);
-        return { midi, noteName, isSharp, y, fullName: `${noteName}${notationOctave}` };
+        return { midi, noteName, isSharp, acc: isSharp ? '#' : '', y, fullName: `${noteName}${notationOctave}` };
     }
 
     function startNewProblem() {
         if(isProcessing) return;
         clearFingers();
         clearMarkers();
-        noteTextEl.style.color = '#ffffff';
-        noteTextEl.style.textShadow = '0 0 15px rgba(0,240,255,0.8)';
+        noteTextEl.style.color = '';
         
-        const mode = parseInt(document.getElementById('opt-mode').value);
+        const modeValue = document.getElementById('opt-mode').value;
+        const chordSet = CHORD_SETS[modeValue];
+        const mode = chordSet ? 6 : parseInt(modeValue);
         isMelodyMode = (mode === 1);
         melodyStepIndex = 0;
         currentProblemNameStr = "";
@@ -649,6 +797,26 @@
             }
             problemTitle = `멜로디 연습 (${noteCount}음)`;
             currentProblemPoints = noteCount * 10;
+        } else if (chordSet) {
+            // 기본 코드는 개방현을 쓰는 1~4프렛 코드라 프렛 범위와 상관없이 낸다
+            const inRange = c => c.notes.every(n => (n.f === 0 && range[0] === 0) || (n.f >= range[0] && n.f <= range[1]));
+            let pool = modeValue === 'basic' ? chordSet.chords : chordSet.chords.filter(inRange);
+            if (modeValue !== 'basic' && range[0] === 0 && range[1] === 15) {
+                const zone = Math.floor(Math.random() * 3);
+                const zoned = pool.filter(c => {
+                    const top = Math.max(...c.notes.map(n => n.f));
+                    return zone === 0 ? top <= 4 : zone === 1 ? top >= 5 && top <= 9 : top >= 10;
+                });
+                if (zoned.length) pool = zoned;
+            }
+            if (!pool.length) pool = chordSet.chords;
+            const chord = pool[Math.floor(Math.random() * pool.length)];
+            targets = [...chord.notes].sort((a, b) => b.s - a.s).map(n => ({
+                string: n.s, fret: n.f, info: spelledNote(stringBaseMidi[n.s] + n.f, chord), solved: false, isStrictString: n.f >= 4,
+            }));
+            problemTitle = chord.name;
+            currentProblemNameStr = chord.name;
+            currentProblemPoints = Math.floor(targets.length * 15 * chordSet.weight * (isTabHidden ? 2 : 1));
         } else {
             let possibleChords = REAL_CHORDS.filter(c => {
                 if(c.notes.length < mode) return false;
@@ -713,6 +881,9 @@
         currentProblem.forEach((target, index) => {
             const y = target.info.y;
             let hPos = '50%';
+            // 코드에서 2도로 붙은 음은 머리가 겹치지 않게 오른쪽으로 비켜 적는다
+            const prev = currentProblem[index - 1];
+            target.shifted = !isMelodyMode && !!prev && Math.abs(prev.info.y - y) < 8 && !prev.shifted;
             if (isMelodyMode) {
                 const spacing = 80 / currentProblem.length;
                 hPos = `calc(10% + ${index * spacing}%)`;
@@ -733,9 +904,9 @@
 
             let noteHtml = `
                 ${ledgerHtml}
-                <div class="note-wrapper ${index === melodyStepIndex && isMelodyMode ? 'playing' : ''}" id="note-${index}" style="top: ${y}px; left: ${hPos};">
+                <div class="note-wrapper ${index === melodyStepIndex && isMelodyMode ? 'playing' : ''}" id="note-${index}" style="top: ${y}px; left: ${target.shifted ? `calc(${hPos} + 18px)` : hPos};">
                     <div class="note-head"></div>
-                    ${target.info.isSharp ? `<div class="accidental">#</div>` : ''}
+                    ${target.info.acc ? `<div class="accidental">${target.info.acc}</div>` : ''}
                     ${stringNumHtml}
                 </div>
             `;
@@ -789,9 +960,8 @@
             
             if (currentProblem.every(t => t.solved)) {
                 isProcessing = true;
-                noteTextEl.textContent = `PERFECT! 🎉 (+${currentProblemPoints}점)`;
-                noteTextEl.style.color = "var(--color-success)";
-                noteTextEl.style.textShadow = "0 0 15px rgba(0,255,136,0.8)";
+                noteTextEl.textContent = `정답이에요! (+${currentProblemPoints}점)`;
+                noteTextEl.style.color = "var(--good)";
                 addCumulativeScore(currentProblemPoints);
                 
                 setTimeout(() => {
@@ -802,9 +972,8 @@
 
         } else {
             isProcessing = true;
-            noteTextEl.textContent = "Miss! 😅 멘탈 잡고 다시 도전!";
-            noteTextEl.style.color = "var(--color-error)";
-            noteTextEl.style.textShadow = "0 0 15px rgba(255,51,102,0.8)";
+            noteTextEl.textContent = "틀렸어요. 빨간 점이 정답 자리예요.";
+            noteTextEl.style.color = "var(--red)";
             showAnswerMarkers(isTabHidden);
 
             setTimeout(() => {
