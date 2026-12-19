@@ -88,7 +88,7 @@ async function route() {
     return viewAdmin(parts);
   }
   if (session.role === 'kiosk') {
-    if (parts[0] === 'k' && parts[1] && kioskIdleCheck()) return;
+    if (parts[0] === 'k' && parts[1] && (await idleCheck())) return;
     if (parts[0] === 'k' && parts[1]) markActive();
     if (parts[0] === 'k' && parts[1]) {
       if (parts[2] === 'read' && parts[3]) return viewRead({ bookId: parts[3], sid: parts[1], role: 'kiosk' });
@@ -97,6 +97,8 @@ async function route() {
     }
     return isManageUrl() ? viewKioskManage() : viewKiosk();
   }
+  if (await idleCheck()) return;
+  markActive();
   if (!(await recheckStudent())) return;
   if (parts[0] === 'read' && parts[1]) return viewRead({ bookId: parts[1], sid: session.uid, role: 'student' });
   if (parts[0] === 'game' && parts[1]) return viewGame({ game: parts[1], sid: session.uid, role: 'student' });
@@ -262,10 +264,13 @@ document.addEventListener('visibilitychange', () => {
   else if (v.hiddenAt) writeVisit({ sid: v.sid, at: v.at });
 });
 
-// ---------------- 학원 태블릿: 1시간 동안 손대지 않으면 학생을 내보낸다 ----------------
-// 마지막으로 화면을 만진 시각을 기기에 적어 두므로, 태블릿이 꺼졌다 켜지거나 앱이 새로 열려도 이어서 판단한다.
-const KIOSK_IDLE = 60 * 60 * 1000;
+// ---------------- 1시간 동안 손대지 않으면 로그아웃 ----------------
+// 학원 태블릿은 학생 고르는 첫 화면으로, 집 기기는 로그인 화면으로 돌아간다.
+// 마지막으로 화면을 만진 시각을 기기에 적어 두므로, 기기가 꺼졌다 켜지거나 앱이 새로 열려도 이어서 판단한다.
+// (그래서 며칠 만에 화면이 켜지거나 앱이 저절로 다시 열려도 로그인 기록이 새로 생기지 않는다)
+const IDLE_LIMIT = 60 * 60 * 1000;
 const IDLE_KEY = 'lt-kiosk-active';
+const IDLE_MSG = '1시간 넘게 사용하지 않아 로그아웃되었어요. 다시 로그인해 주세요.';
 let lastActive = Number(localStorage.getItem(IDLE_KEY)) || Date.now();
 let lastSaved = 0;
 function markActive() {
@@ -279,17 +284,26 @@ function watchFrameActivity(frame) {
     try { for (const ev of ['pointerdown', 'keydown', 'touchstart']) frame.contentWindow.addEventListener(ev, markActive, { capture: true, passive: true }); } catch { /* 다른 사이트 화면이면 넘어간다 */ }
   });
 }
-// 학생 화면(#/k/…)에 1시간 넘게 머물러 있었으면 학생 고르는 첫 화면으로 돌아간다
-function kioskIdleCheck() {
-  if (store.currentSession()?.role !== 'kiosk' || !location.hash.startsWith('#/k/')) return false;
-  if (Date.now() - lastActive < KIOSK_IDLE) return false;
+// 1시간이 지났으면 로그아웃하고 true를 돌려준다
+async function idleCheck() {
+  const role = store.currentSession()?.role;
+  const kioskStudent = role === 'kiosk' && location.hash.startsWith('#/k/');
+  if (!kioskStudent && role !== 'student') return false;
+  if (Date.now() - lastActive < IDLE_LIMIT) return false;
   writeVisit(null);
   markActive();
-  nav('#/');
+  if (kioskStudent) { nav('#/'); return true; }
+  // 교재를 보던 중이면 연습 기록을 먼저 저장한 뒤 로그아웃한다
+  if (reader) { const r = reader; reader = null; await r.exit(false); }
+  if (leaveGame) { leaveGame(); leaveGame = null; }
+  await store.logout().catch(() => {});
+  session = null;
+  loginNotice = IDLE_MSG;
+  if (location.hash === '#/' || location.hash === '') viewLogin(); else nav('#/');
   return true;
 }
-setInterval(kioskIdleCheck, 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kioskIdleCheck(); });
+setInterval(idleCheck, 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') idleCheck(); });
 
 // ---------------- 학생 홈: 카테고리별 내 교재 ----------------
 async function viewStudentHome(sid, role) {
