@@ -247,9 +247,6 @@
     .press-dot.open { background: transparent; box-shadow: none; color: #fff; font-size: 15px; white-space: nowrap;
         text-shadow: 0 1px 3px rgba(0,0,0,.9); }
     .string-cell.labeled .open-number { display: none; }
-    .tab-number.root { color: var(--red); }
-    .tab-root { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 2px; padding: 1px 5px; border-radius: 6px;
-        background: var(--red); color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
     /* 틀렸을 때 보여 주는 정답 자리: 빨간 테두리 */
     .answer-marker { background: transparent; border: 3px solid var(--red); box-shadow: 0 0 0 2px #fff; width: 28px; height: 28px; }
     .quiz-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
@@ -276,7 +273,7 @@
                 <label>모드</label>
                 <select id="opt-mode">
                     <option value="1">멜로디 (단음)</option>
-                    <option value="2">2화음 (파워코드)</option>
+                    <option value="power">2화음 (파워코드)</option>
                     <option value="basic">기본 코드</option>
                     <option value="barre">바레 코드</option>
                     <option value="applied">응용 코드</option>
@@ -291,7 +288,7 @@
                     <option value="0-15" selected>전체 프렛</option>
                 </select>
             </div>
-            <label class="quiz-toggle" title="기본·바레·응용 코드에서 코드명을 숨기고, 다 짚은 뒤에 코드명을 맞히게 해요"><input type="checkbox" id="opt-name-quiz"> 코드명 맞히기</label>
+            <label class="quiz-toggle" title="코드 문제에서 코드명을 숨기고, 다 짚은 뒤에 코드명을 맞히게 해요"><input type="checkbox" id="opt-name-quiz"> 코드명 맞히기</label>
             <button id="btn-start" class="btn-primary">시작하기</button>
         </div>
 
@@ -582,12 +579,13 @@
         'dim7':  { 0:1, 3:3, 6:5, 9:7 },
         'm7(♭5)':{ 0:1, 3:3, 6:5, 10:7 },
         'aug':   { 0:1, 4:3, 8:5 },
+        '5':     { 0:1, 7:5 },   // 파워 코드: 근음과 완전5도
     };
     const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
     const LETTER_PC = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
     const ROOTS_MAJOR = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'A♭', 'A', 'B♭', 'B'];
     const ROOTS_MINOR = ['C', 'C#', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B♭', 'B'];
-    const MINORISH = new Set(['m', 'm7', 'dim', 'dim7', 'm7(♭5)']);
+    const MINORISH = new Set(['m', 'm7', 'dim', 'dim7', 'm7(♭5)', '5']);
     const rootName = (pc, q) => (MINORISH.has(q) ? ROOTS_MINOR : ROOTS_MAJOR)[((pc % 12) + 12) % 12];
 
     const shape = (root, q, frets) => ({ root, q, name: root + q, notes: frets.map((f, i) => f == null ? null : { s: 6 - i, f }).filter(Boolean) });
@@ -641,7 +639,18 @@
         ...movable(E_FORM, 6, ['sus4', '7sus4', 'maj7', 'dim7', 'm7(♭5)']),
         ...movable(A_FORM, 5, ['maj7', 'sus2', 'sus4', '7sus4', '6', 'dim', 'dim7', 'm7(♭5)', 'aug']),
     ];
+    // 파워 코드: 6·5·4번 줄의 근음 위에 바로 윗줄 2프렛 높은 완전5도를 쌓는다 (E5, A5, D5는 개방현 근음)
+    const POWER_CHORDS = [];
+    for (const rs of [6, 5, 4]) {
+        for (let r = 0; r <= TOTAL_FRETS - 2; r++) {
+            const pc = stringBaseMidi[rs] + r;
+            const frets = [null, null, null, null, null, null];
+            frets[6 - rs] = r; frets[6 - rs + 1] = r + 2;
+            POWER_CHORDS.push(shape(rootName(pc, '5'), '5', frets));
+        }
+    }
     const CHORD_SETS = {
+        power:   { chords: POWER_CHORDS,   label: '파워 코드', weight: 1 },
         basic:   { chords: BASIC_CHORDS,   label: '기본 코드', weight: 1 },
         barre:   { chords: BARRE_CHORDS,   label: '바레 코드', weight: 1.5 },
         applied: { chords: APPLIED_CHORDS, label: '응용 코드', weight: 2 },
@@ -955,9 +964,7 @@
             staffNotesAreaEl.innerHTML += noteHtml;
 
             const tabY = (target.string - 1) * 26;
-            // 가장 낮은 근음은 타브에서도 빨간 숫자로 적고, 오른쪽에 음이름을 붙인다
-            const isRoot = target === lowestRootTarget();
-            let tabHtml = `<div class="tab-number${isRoot ? ' root' : ''}" id="tab-${index}" style="top: ${tabY}px; left: ${hPos};">${target.fret}${isRoot ? `<span class="tab-root">${target.info.noteName}</span>` : ''}</div>`;
+            let tabHtml = `<div class="tab-number" id="tab-${index}" style="top: ${tabY}px; left: ${hPos};">${target.fret}</div>`;
             tabNumbersAreaEl.innerHTML += tabHtml;
         });
     }
@@ -1119,7 +1126,7 @@
         quizMsgEl.textContent = ''; quizMsgEl.style.color = '';
         quizSelects = { letter: makeSelect(LETTERS.map(l => [l, l])) };
         if (c.root.length > 1) quizSelects.acc = makeSelect([['#', '# (샵)'], ['♭', '♭ (플랫)']]);
-        if (c.q) {
+        if (c.q && currentChordSetKey !== 'power') {
             const choices = [...new Set([...(QUALITY_CHOICES[currentChordSetKey] || []), c.q])];
             quizSelects.q = makeSelect(choices.map(q => [q, QUALITY_LABEL[q] || q]));
         }
@@ -1133,7 +1140,8 @@
         if (Object.values(sel).some(x => !x.value)) { quizMsgEl.textContent = '모든 칸을 골라 주세요.'; quizMsgEl.style.color = 'var(--red)'; return; }
         // 같은 소리면 맞게 본다 (예: F#m과 G♭m)
         const pc = (LETTER_PC[sel.letter.value] + (sel.acc ? (sel.acc.value === '#' ? 1 : -1) : 0) + 12) % 12;
-        const ok = pc === chordRootPc(c) && (sel.q ? sel.q.value : '') === c.q;
+        const qOk = sel.q ? sel.q.value === c.q : (c.q === '' || currentChordSetKey === 'power');
+        const ok = pc === chordRootPc(c) && qOk;
         Object.values(sel).forEach(x => x.disabled = true);
         if (ok) {
             quizMsgEl.textContent = `정답이에요! ${c.name} (+${currentProblemPoints}점)`;
