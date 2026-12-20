@@ -9,7 +9,7 @@ import {
   normName, normBirth, isValidBirth, sortToc, makeBookmark, parseDriveId, fmtDate, fmtMinutes,
   songAt, progressLabel, spotLabel, lastSpot, byOrder, dayStart, ymd,
   pageGroups, practiceRows, lastVisit, exportTable, toCsv, ymdhm, fmtSeconds, songRanking,
-  STATUS_LABEL, manualPatch, syncOffPatch, autoPatch, GAMES, nameInitials,
+  STATUS_LABEL, manualPatch, syncOffPatch, autoPatch, GAMES, TOOLS, nameInitials,
 } from './core.js';
 import { sendToSheet, downloadCsv } from './sheetexport.js';
 
@@ -369,12 +369,18 @@ async function viewStudentHome(sid, role) {
 
   // 게임: 교재 아래에 늘 보인다
   const gameHash = (g) => (role === 'kiosk' ? `#/k/${sid}/game/${g}` : `#/game/${g}`);
-  const gamesSection = h('section', { class: 'games-home' },
-    h('h3', { class: 'shelf-title' }, '게임'),
-    h('div', { class: 'game-cards' }, GAMES.map((g) => h('button', { class: 'game-card', onclick: () => nav(gameHash(g.id)) },
-      h('span', { class: 'game-title' }, g.title),
-      h('span', { class: 'muted small' }, g.desc),
-      icon('chevron', 'book-chev')))));
+  const card = (g) => h('button', { class: 'game-card', onclick: () => nav(gameHash(g.id)) },
+    h('span', { class: 'game-title' }, g.title),
+    h('span', { class: 'muted small' }, g.desc),
+    icon('chevron', 'book-chev'));
+  // 게임과 튜너는 교재 아래에 나란히 늘 보인다
+  const gamesSection = h('div', { class: 'home-extras' },
+    h('section', { class: 'games-home' },
+      h('h3', { class: 'shelf-title' }, '게임'),
+      h('div', { class: 'game-cards' }, GAMES.map(card))),
+    h('section', { class: 'games-home tools-home' },
+      h('h3', { class: 'shelf-title' }, '튜너'),
+      h('div', { class: 'game-cards' }, TOOLS.map(card))));
 
   shell(
     // 로그아웃 버튼은 왼쪽 위, 학원 로고는 오른쪽 위
@@ -396,13 +402,13 @@ async function viewGame({ game, sid, role }) {
   // 선생님(관리자)이 열면 미리보기: 점수는 저장하지 않고, 랭킹은 학생들이 보는 그대로 보여 준다
   const preview = role === 'admin';
   const home = preview ? '#/admin/games' : role === 'kiosk' ? `#/k/${sid}` : '#/';
-  const g = GAMES.find((x) => x.id === game);
+  const g = [...GAMES, ...TOOLS].find((x) => x.id === game);
   if (!g) return nav(home);
   shell(spinner());
   const st = preview ? { name: '선생님' } : await store.getStudent(sid).catch(() => null);
   if (!st) return nav(home);
   const initials = nameInitials(st.name);
-  const frame = h('iframe', { class: 'game-frame', src: g.src, title: g.title, allow: 'autoplay; fullscreen' });
+  const frame = h('iframe', { class: 'game-frame', src: g.src, title: g.title, allow: g.mic ? 'microphone; autoplay' : 'autoplay; fullscreen' });
   watchFrameActivity(frame);
   let score = null;
 
@@ -440,7 +446,7 @@ async function viewGame({ game, sid, role }) {
     h('div', { class: 'game-bar' },
       h('button', { class: 'btn ghost small', onclick: () => nav(home) }, icon('back'), '나가기'),
       h('strong', null, g.title),
-      h('span', { class: 'muted small' }, preview ? '미리보기 · 점수는 저장되지 않아요' : `${st.name}님`)),
+      h('span', { class: 'muted small' }, preview && g.scores ? '미리보기 · 점수는 저장되지 않아요' : preview ? '미리보기' : `${st.name}님`)),
     frame));
 }
 
@@ -511,11 +517,11 @@ async function adminGames() {
         h('td', { class: 'nowrap' }, r.updatedAt ? fmtDate(r.updatedAt) : '-'))))));
   };
   adminShell('games',
-    GAMES.map((g) => h('section', { class: 'card' },
+    [...GAMES, ...TOOLS].map((g) => h('section', { class: 'card' },
       h('div', { class: 'row game-admin-head' },
         h('div', null, h('h3', null, g.title), h('p', { class: 'muted small' }, g.desc)),
         h('button', { class: 'btn primary', onclick: () => nav(`#/admin/game/${g.id}`) }, '열어 보기')),
-      g.scores ? board(g) : h('p', { class: 'muted small' }, '이 게임은 점수를 저장하지 않아요.'))));
+      g.scores ? board(g) : TOOLS.includes(g) ? null : h('p', { class: 'muted small' }, '이 게임은 점수를 저장하지 않아요.'))));
 }
 
 async function viewAdmin(parts) {

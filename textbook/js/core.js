@@ -331,6 +331,10 @@ export const GAMES = [
   { id: 'note-hop', title: '음표 홉', desc: '공을 음표에 착지시키며 음표 길이를 익히는 리듬 게임', src: '../note-hop/index.html', scores: true },
   { id: 'tab-master', title: 'Tab Master Pro', desc: '악보와 타브를 보고 프렛보드에서 음을 짚는 게임', src: 'games/tab-master/index.html', scores: true },
 ];
+// 도구: 게임과 같은 화면(iframe)에서 열되 점수는 없다. 튜너는 마이크를 쓴다
+export const TOOLS = [
+  { id: 'tuner', title: '튜너', desc: '마이크로 소리를 듣고 줄마다 음을 맞춰요', src: 'https://ryuskae.github.io/string-meter/', scores: false, mic: true },
+];
 export const gameScoreId = (game, sid) => `${game}_${sid}`;
 
 // 랭킹에 보이는 이름: 한글은 초성만 (김태민 → ㄱㅌㅁ), 영문은 단어마다 첫 글자

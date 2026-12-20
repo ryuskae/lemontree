@@ -603,3 +603,8 @@ button, .tool, .seg, input[type=range] { touch-action: manipulation; }
 .game-frame { flex: 1; width: 100%; border: 0; display: block; }
 .game-admin-head { justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
 .game-admin-head h3 { margin: 0 0 4px; }
+
+/* 게임과 튜너를 나란히: 넓은 화면에서는 게임 2칸, 튜너 1칸 */
+.home-extras { display: grid; grid-template-columns: 2fr 1fr; gap: 0 20px; align-items: start; }
+.home-extras .game-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+@media (max-width: 760px) { .home-extras { grid-template-columns: 1fr; } }
