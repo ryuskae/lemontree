@@ -247,6 +247,9 @@
     .press-dot.open { background: transparent; box-shadow: none; color: #fff; font-size: 15px; white-space: nowrap;
         text-shadow: 0 1px 3px rgba(0,0,0,.9); }
     .string-cell.labeled .open-number { display: none; }
+    .tab-number.root { color: var(--red); }
+    .tab-root { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 2px; padding: 1px 5px; border-radius: 6px;
+        background: var(--red); color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
     /* 틀렸을 때 보여 주는 정답 자리: 빨간 테두리 */
     .answer-marker { background: transparent; border: 3px solid var(--red); box-shadow: 0 0 0 2px #fff; width: 28px; height: 28px; }
     .quiz-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
@@ -952,7 +955,9 @@
             staffNotesAreaEl.innerHTML += noteHtml;
 
             const tabY = (target.string - 1) * 26;
-            let tabHtml = `<div class="tab-number" id="tab-${index}" style="top: ${tabY}px; left: ${hPos};">${target.fret}</div>`;
+            // 가장 낮은 근음은 타브에서도 빨간 숫자로 적고, 오른쪽에 음이름을 붙인다
+            const isRoot = target === lowestRootTarget();
+            let tabHtml = `<div class="tab-number${isRoot ? ' root' : ''}" id="tab-${index}" style="top: ${tabY}px; left: ${hPos};">${target.fret}${isRoot ? `<span class="tab-root">${target.info.noteName}</span>` : ''}</div>`;
             tabNumbersAreaEl.innerHTML += tabHtml;
         });
     }
