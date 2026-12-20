@@ -229,7 +229,7 @@
     .open-string-label { color: var(--ink-2); }
     .guitar-container { box-shadow: 0 8px 20px rgba(20,20,20,.18); }
     .string-cell:hover { background-color: rgba(255, 212, 59, 0.25); }
-    .realistic-finger { box-shadow: 2px 6px 14px rgba(0,0,0,0.35); }
+    .realistic-finger { box-shadow: 2px 6px 14px rgba(0,0,0,0.35); pointer-events: none; }  /* 손가락 그림이 다음 줄을 누르는 걸 막지 않게 */
     .answer-marker { background-color: var(--red); border-color: #fff; box-shadow: 0 0 0 2px var(--red); }
     .modal-overlay { background: rgba(20, 20, 20, 0.35); backdrop-filter: none; }
     .modal-content { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 8px 24px rgba(20,20,20,.12); }
@@ -239,6 +239,19 @@
     .lb-row { border-bottom: 1px solid var(--line); }
     .lb-row.header { color: var(--muted); border-bottom: 1px solid var(--line-2); font-weight: 700; }
     .lb-row.my-row { background: var(--yellow-soft); color: var(--ink); font-weight: 800; border-radius: 10px; }
+
+    /* 맞게 누른 자리: 코드를 다 짚을 때까지 남는 빨간 점. 근음에는 음이름을 적는다 */
+    .press-dot { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--red); color: #fff;
+        display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; letter-spacing: -0.03em;
+        z-index: 20; pointer-events: none; box-shadow: 0 0 0 2px #fff; }
+    /* 틀렸을 때 보여 주는 정답 자리: 빨간 테두리 */
+    .answer-marker { background: transparent; border: 3px solid var(--red); box-shadow: 0 0 0 2px #fff; width: 28px; height: 28px; }
+    .quiz-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+    .quiz-toggle input { width: 18px; height: 18px; accent-color: var(--yellow-strong); }
+    .name-quiz { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 8px 0 18px; }
+    .name-quiz select { font-size: 18px; padding: 10px 12px; min-width: 96px; }
+    .quiz-msg { min-height: 22px; text-align: center; font-weight: 700; margin: 0 0 12px; }
+    .quiz-actions { display: flex; justify-content: center; }
 </style>
 </head>
 <body>
@@ -272,6 +285,7 @@
                     <option value="0-15" selected>전체 프렛</option>
                 </select>
             </div>
+            <label class="quiz-toggle" title="기본·바레·응용 코드에서 코드명을 숨기고, 다 짚은 뒤에 코드명을 맞히게 해요"><input type="checkbox" id="opt-name-quiz"> 코드명 맞히기</label>
             <button id="btn-start" class="btn-primary">시작하기</button>
         </div>
 
@@ -344,6 +358,15 @@
         </div>
     </div>
 
+</div>
+
+<div class="modal-overlay" id="name-modal">
+    <div class="modal-content">
+        <div class="modal-header"><h2>이 코드의 코드명은?</h2></div>
+        <div class="name-quiz" id="name-quiz"></div>
+        <p class="quiz-msg" id="quiz-msg"></p>
+        <div class="quiz-actions"><button class="btn-primary" id="btn-quiz-ok">확인</button></div>
+    </div>
 </div>
 
 <div class="modal-overlay" id="leaderboard-modal">
@@ -645,6 +668,15 @@
     let isMelodyMode = false;
     let melodyStepIndex = 0;
     let currentProblemNameStr = ""; 
+    let currentChord = null;      // 기본·바레·응용 코드 문제의 코드 (근음 표시와 코드명 맞히기에 쓴다)
+    let currentChordSetKey = '';
+    const quizToggleEl = document.getElementById('opt-name-quiz');
+    try { quizToggleEl.checked = localStorage.getItem('tm-name-quiz') === '1'; } catch (e) {}
+    quizToggleEl.addEventListener('change', () => {
+        try { localStorage.setItem('tm-name-quiz', quizToggleEl.checked ? '1' : '0'); } catch (e) {}
+        if (currentProblem.length && !isProcessing) startNewProblem();
+    });
+    const nameQuizOn = () => quizToggleEl.checked && !!currentChord;
 
     const fretboardEl = document.getElementById('fretboard');
     const staffNotesAreaEl = document.getElementById('staff-notes-area');
@@ -767,6 +799,8 @@
         isMelodyMode = (mode === 1);
         melodyStepIndex = 0;
         currentProblemNameStr = "";
+        currentChord = null;
+        currentChordSetKey = '';
 
         const range = document.getElementById('opt-range').value.split('-').map(Number);
         let targets = [];
@@ -814,8 +848,10 @@
             targets = [...chord.notes].sort((a, b) => b.s - a.s).map(n => ({
                 string: n.s, fret: n.f, info: spelledNote(stringBaseMidi[n.s] + n.f, chord), solved: false, isStrictString: n.f >= 4,
             }));
-            problemTitle = chord.name;
-            currentProblemNameStr = chord.name;
+            currentChord = chord;
+            currentChordSetKey = modeValue;
+            problemTitle = quizToggleEl.checked ? `${chordSet.label} — 짚은 뒤 코드명을 맞혀 보세요` : chord.name;
+            currentProblemNameStr = quizToggleEl.checked ? '' : chord.name;
             currentProblemPoints = Math.floor(targets.length * 15 * chordSet.weight * (isTabHidden ? 2 : 1));
         } else {
             let possibleChords = REAL_CHORDS.filter(c => {
@@ -924,6 +960,7 @@
         const clickedMidi = stringBaseMidi[s] + f;
         playGuitarSound(clickedMidi); 
         drawRealisticFinger(cellElement, s);
+        if (!isMelodyMode && cellElement.querySelector('.press-dot')) return;   // 코드에서 이미 맞게 누른 자리
 
         let isCorrect = false;
         let targetIndex = -1;
@@ -947,6 +984,7 @@
 
         if (isCorrect) {
             currentProblem[targetIndex].solved = true;
+            if (!isMelodyMode) drawPressDot(cellElement, currentProblem[targetIndex]);
             
             // 💡 단음/화음 모드 상관없이 맞추는 즉시 개별 타격 파괴 효과!
             shatterElement(targetIndex);
@@ -960,6 +998,7 @@
             
             if (currentProblem.every(t => t.solved)) {
                 isProcessing = true;
+                if (nameQuizOn()) { setTimeout(openNameQuiz, 400); return; }
                 noteTextEl.textContent = `정답이에요! (+${currentProblemPoints}점)`;
                 noteTextEl.style.color = "var(--good)";
                 addCumulativeScore(currentProblemPoints);
@@ -972,7 +1011,7 @@
 
         } else {
             isProcessing = true;
-            noteTextEl.textContent = "틀렸어요. 빨간 점이 정답 자리예요.";
+            noteTextEl.textContent = "틀렸어요. 빨간 테두리가 정답 자리예요.";
             noteTextEl.style.color = "var(--red)";
             showAnswerMarkers(isTabHidden);
 
@@ -1025,7 +1064,75 @@
     }
 
     function clearFingers() { document.querySelectorAll('.realistic-finger').forEach(f => f.remove()); }
-    function clearMarkers() { document.querySelectorAll('.answer-marker').forEach(m => m.remove()); }
+    function clearMarkers() { document.querySelectorAll('.answer-marker, .press-dot').forEach(m => m.remove()); }
+
+    // 맞게 누른 자리에 빨간 점을 남긴다. 코드 문제의 근음이면 점 안에 음이름(A, F#, B♭ …)을 적는다
+    const chordRootPc = (c) => (LETTER_PC[c.root[0]] + (c.root.includes('#') ? 1 : c.root.includes('♭') ? -1 : 0) + 12) % 12;
+    function drawPressDot(cell, target) {
+        const dot = document.createElement('div');
+        dot.className = 'press-dot';
+        if (currentChord && target.info.midi % 12 === chordRootPc(currentChord)) dot.textContent = target.info.noteName;
+        cell.appendChild(dot);
+    }
+
+    // ---------- 코드명 맞히기 ----------
+    // 정답 코드명에 들어 있는 칸만 보여 준다: 근음 글자 / (있으면) 샵·플랫 / (있으면) 코드 종류
+    const QUALITY_CHOICES = {
+        basic:   ['m', '7'],
+        barre:   ['m', '7', 'm7'],
+        applied: ['sus2', 'sus4', '7sus4', 'maj7', '6', 'add9', 'dim', 'dim7', 'm7(♭5)', 'aug'],
+    };
+    const QUALITY_LABEL = { 'm': 'm (마이너)' };
+    const nameModalEl = document.getElementById('name-modal');
+    const nameQuizEl = document.getElementById('name-quiz');
+    const quizMsgEl = document.getElementById('quiz-msg');
+    const quizOkEl = document.getElementById('btn-quiz-ok');
+    let quizSelects = null;
+
+    function makeSelect(options) {
+        const sel = document.createElement('select');
+        sel.innerHTML = '<option value="">선택</option>' + options.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
+        nameQuizEl.appendChild(sel);
+        return sel;
+    }
+    function openNameQuiz() {
+        const c = currentChord;
+        nameQuizEl.innerHTML = '';
+        quizMsgEl.textContent = ''; quizMsgEl.style.color = '';
+        quizSelects = { letter: makeSelect(LETTERS.map(l => [l, l])) };
+        if (c.root.length > 1) quizSelects.acc = makeSelect([['#', '# (샵)'], ['♭', '♭ (플랫)']]);
+        if (c.q) {
+            const choices = [...new Set([...(QUALITY_CHOICES[currentChordSetKey] || []), c.q])];
+            quizSelects.q = makeSelect(choices.map(q => [q, QUALITY_LABEL[q] || q]));
+        }
+        quizOkEl.textContent = '확인';
+        quizOkEl.onclick = checkNameQuiz;
+        nameModalEl.style.display = 'flex';
+    }
+    function checkNameQuiz() {
+        const c = currentChord;
+        const sel = quizSelects;
+        if (Object.values(sel).some(x => !x.value)) { quizMsgEl.textContent = '모든 칸을 골라 주세요.'; quizMsgEl.style.color = 'var(--red)'; return; }
+        // 같은 소리면 맞게 본다 (예: F#m과 G♭m)
+        const pc = (LETTER_PC[sel.letter.value] + (sel.acc ? (sel.acc.value === '#' ? 1 : -1) : 0) + 12) % 12;
+        const ok = pc === chordRootPc(c) && (sel.q ? sel.q.value : '') === c.q;
+        Object.values(sel).forEach(x => x.disabled = true);
+        if (ok) {
+            quizMsgEl.textContent = `정답이에요! ${c.name} (+${currentProblemPoints}점)`;
+            quizMsgEl.style.color = 'var(--good)';
+            addCumulativeScore(currentProblemPoints);
+            noteTextEl.textContent = `정답이에요! ${c.name} (+${currentProblemPoints}점)`;
+            noteTextEl.style.color = 'var(--good)';
+        } else {
+            quizMsgEl.textContent = `아쉬워요. 정답은 ${c.name}이에요. 이번 문제는 점수가 없어요.`;
+            quizMsgEl.style.color = 'var(--red)';
+            noteTextEl.textContent = `정답은 ${c.name}이에요.`;
+            noteTextEl.style.color = 'var(--red)';
+        }
+        quizOkEl.textContent = '다음 문제';
+        quizOkEl.onclick = () => { nameModalEl.style.display = 'none'; isProcessing = false; startNewProblem(); };
+    }
+
 
     initFretboard();
 </script>
