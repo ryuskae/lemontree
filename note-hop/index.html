@@ -37,6 +37,19 @@
     background: rgba(255,255,255,.12); color: #fff; font-size: 18px; cursor: pointer; }
   label { cursor: pointer; }
   input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; accent-color: #69f0ae; }
+  /* 전자 교재 안에서 열렸을 때만 보이는 점수·랭킹 */
+  .scorebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px;
+    padding: 10px 14px; background: #2a2459; border-radius: 12px; font-size: 15px; }
+  .scorebar b { color: #69f0ae; font-size: 18px; }
+  .lb-btn { border: none; background: #3a3380; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px;
+    font-weight: 700; cursor: pointer; font-family: inherit; }
+  .lb-list { display: flex; flex-direction: column; margin: 4px 0 6px; }
+  .lb-row { display: flex; gap: 10px; padding: 10px 6px; border-bottom: 1px solid #2f2a66; font-size: 15px; }
+  .lb-row span:first-child { width: 34px; text-align: center; color: #b9b3e0; }
+  .lb-row span:nth-child(2) { flex: 1; }
+  .lb-row.me { background: #2f2a66; border-radius: 10px; font-weight: 700; color: #69f0ae; }
+  .lb-row.head { color: #b9b3e0; font-size: 13px; }
+  .gain { color: #69f0ae; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -46,6 +59,7 @@
 <div id="menu" class="overlay">
   <div class="panel">
     <h1>음표 홉</h1>
+    <div class="scorebar hidden" id="scoreBar"><span>누적 점수 <b id="hopScore">0</b>점</span><button class="lb-btn" id="lbBtn">랭킹</button></div>
     <p class="sub">공을 좌우로 움직여 다가오는 음표 위에 착지시키세요. 착지한 음표는 길이만큼 막대로 늘어나고, 높은 음일수록 오른쪽에 놓입니다. 손가락이나 마우스로 끌거나 키보드 ← → 키를 쓰면 됩니다.</p>
     <div class="songs" id="songList"></div>
     <div class="row"><span>빠르기</span>
@@ -67,6 +81,14 @@
     <p class="sub" id="resText"></p>
     <button class="go" id="againBtn">다시 하기</button>
     <button class="go alt" id="backBtn">곡 목록</button>
+  </div>
+</div>
+
+<div id="board" class="overlay hidden">
+  <div class="panel">
+    <h1>랭킹</h1>
+    <div class="lb-list" id="lbList"></div>
+    <button class="go alt" id="lbClose">닫기</button>
   </div>
 </div>
 
@@ -292,8 +314,42 @@ function finish(failed) {
   $("resTitle").textContent = failed ? "아쉬워요!" : "완주!";
   $("resStars").textContent = failed ? "☆☆☆" : rate >= 0.95 ? "★★★" : rate >= 0.75 ? "★★☆" : "★☆☆";
   $("resText").textContent = `${game.song.title} — 음표 ${total}개 중 ${game.hits}개 착지`;
+  if (linked) {
+    const pts = opts.practice ? 0 : Math.round(game.hits * (opts.speed > 1 ? 1.5 : 1));
+    const line = document.createElement("span");
+    line.className = "gain";
+    line.textContent = opts.practice ? " · 연습 모드는 점수가 쌓이지 않아요" : pts ? ` · +${pts}점` : "";
+    $("resText").appendChild(line);
+    if (pts > 0) sendHost({ action: "add", points: pts });
+  }
   $("result").classList.remove("hidden");
 }
+
+/* ---------- 전자 교재 연동 ----------
+   전자 교재 안(iframe)에서 열리면 착지한 음표 수만큼 점수가 쌓이고(빠르게는 1.5배, 연습 모드는 0점),
+   점수 저장과 랭킹은 전자 교재가 로그인한 학생 계정으로 처리한다. 따로 열면 점수 기능은 보이지 않는다. */
+const host = window.parent !== window ? window.parent : null;
+let linked = false;
+function sendHost(msg) { if (host) host.postMessage({ type: "lt-game", game: "note-hop", ...msg }, location.origin); }
+window.addEventListener("message", e => {
+  if (e.source !== host || e.origin !== location.origin) return;
+  const m = e.data || {};
+  if (m.type !== "lt-game") return;
+  if (m.action === "init" || m.action === "score") {
+    linked = true;
+    $("hopScore").textContent = Number(m.score) || 0;
+    $("scoreBar").classList.remove("hidden");
+  } else if (m.action === "leaderboard") {
+    const list = $("lbList");
+    if (m.error) { list.innerHTML = `<p class="sub">${esc(m.error)}</p>`; return; }
+    if (!m.rows || !m.rows.length) { list.innerHTML = '<p class="sub">아직 기록이 없어요.</p>'; return; }
+    list.innerHTML = '<div class="lb-row head"><span>순위</span><span>이름</span><span>점수</span></div>' +
+      m.rows.map((r, i) => `<div class="lb-row ${r.me ? "me" : ""}"><span>${i + 1}</span><span>${esc(r.initials)}${r.me ? " (나)" : ""}</span><span>${Number(r.score) || 0}</span></div>`).join("");
+  }
+});
+$("lbBtn").onclick = () => { $("lbList").innerHTML = '<p class="sub">불러오는 중…</p>'; $("board").classList.remove("hidden"); sendHost({ action: "leaderboard" }); };
+$("lbClose").onclick = () => $("board").classList.add("hidden");
+sendHost({ action: "ready" });
 $("startBtn").onclick = start;
 $("againBtn").onclick = start;
 $("backBtn").onclick = toMenu;

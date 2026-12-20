@@ -393,11 +393,13 @@ async function viewStudentHome(sid, role) {
 // 게임은 iframe 안에서 열린다. 점수를 쓰는 게임은 postMessage로 점수와 랭킹을 주고받고,
 // 전자 교재가 로그인한 학생(학원 태블릿에서는 고른 학생) 이름으로 저장한다.
 async function viewGame({ game, sid, role }) {
-  const home = role === 'kiosk' ? `#/k/${sid}` : '#/';
+  // 선생님(관리자)이 열면 미리보기: 점수는 저장하지 않고, 랭킹은 학생들이 보는 그대로 보여 준다
+  const preview = role === 'admin';
+  const home = preview ? '#/admin/games' : role === 'kiosk' ? `#/k/${sid}` : '#/';
   const g = GAMES.find((x) => x.id === game);
   if (!g) return nav(home);
   shell(spinner());
-  const st = await store.getStudent(sid).catch(() => null);
+  const st = preview ? { name: '선생님' } : await store.getStudent(sid).catch(() => null);
   if (!st) return nav(home);
   const initials = nameInitials(st.name);
   const frame = h('iframe', { class: 'game-frame', src: g.src, title: g.title, allow: 'autoplay; fullscreen' });
@@ -410,8 +412,11 @@ async function viewGame({ game, sid, role }) {
     const m = e.data || {};
     if (m.type !== 'lt-game' || m.game !== g.id || !g.scores) return;
     if (m.action === 'ready') {
-      score = await store.getGameScore(g.id, sid).catch(() => 0);
-      reply({ action: 'init', score, me: initials });
+      score = preview ? 0 : await store.getGameScore(g.id, sid).catch(() => 0);
+      reply({ action: 'init', score, me: initials, preview });
+    } else if (m.action === 'add' && preview) {
+      score = (score || 0) + Math.max(0, Math.round(Number(m.points)) || 0);
+      reply({ action: 'score', score });
     } else if (m.action === 'add') {
       const pts = Math.round(Number(m.points));
       if (!Number.isFinite(pts) || pts <= 0 || pts > 1000) return;
@@ -435,7 +440,7 @@ async function viewGame({ game, sid, role }) {
     h('div', { class: 'game-bar' },
       h('button', { class: 'btn ghost small', onclick: () => nav(home) }, icon('back'), '나가기'),
       h('strong', null, g.title),
-      h('span', { class: 'muted small' }, `${st.name}님`)),
+      h('span', { class: 'muted small' }, preview ? '미리보기 · 점수는 저장되지 않아요' : `${st.name}님`)),
     frame));
 }
 
@@ -473,7 +478,7 @@ async function viewRead({ bookId, sid, role }) {
 }
 
 // ---------------- 관리자 ----------------
-const ADMIN_TABS = [['students', '학생'], ['books', '교재'], ['logs', '기록'], ['settings', '설정']];
+const ADMIN_TABS = [['students', '학생'], ['books', '교재'], ['logs', '기록'], ['games', '게임'], ['settings', '설정']];
 
 function adminShell(tab, ...kids) {
   shell(
@@ -483,11 +488,43 @@ function adminShell(tab, ...kids) {
     h('main', { class: 'admin-main' }, ...kids));
 }
 
+// ---------------- 관리자: 게임 ----------------
+// 게임을 미리 해 보고, 점수를 저장하는 게임은 학생별 누적 점수를 실명으로 본다
+async function adminGames() {
+  const students = await store.listStudents();
+  const byId = new Map(students.map((x) => [x.id, x]));
+  const boards = await Promise.all(GAMES.filter((g) => g.scores).map(async (g) => [g.id, await store.listGameScores(g.id).catch(() => null)]));
+  const scoresOf = new Map(boards);
+  const board = (g) => {
+    const rows = scoresOf.get(g.id);
+    if (rows == null) return h('p', { class: 'muted small' }, '점수를 불러오지 못했어요.');
+    const list = rows.filter((r) => (r.score || 0) > 0)
+      .sort((a, b) => (b.score || 0) - (a.score || 0) || (a.updatedAt || 0) - (b.updatedAt || 0));
+    if (!list.length) return h('p', { class: 'muted small' }, '아직 점수가 없어요.');
+    return h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+      h('thead', null, h('tr', null, ['순위', '학생', '랭킹에 보이는 이름', '누적 점수', '마지막으로 한 날'].map((t) => h('th', null, t)))),
+      h('tbody', null, list.map((r, i) => h('tr', null,
+        h('td', null, String(i + 1)),
+        h('td', { class: 'strong' }, byId.get(r.sid)?.name || '(삭제된 학생)'),
+        h('td', null, r.initials || '-'),
+        h('td', null, `${(r.score || 0).toLocaleString()}점`),
+        h('td', { class: 'nowrap' }, r.updatedAt ? fmtDate(r.updatedAt) : '-'))))));
+  };
+  adminShell('games',
+    GAMES.map((g) => h('section', { class: 'card' },
+      h('div', { class: 'row game-admin-head' },
+        h('div', null, h('h3', null, g.title), h('p', { class: 'muted small' }, g.desc)),
+        h('button', { class: 'btn primary', onclick: () => nav(`#/admin/game/${g.id}`) }, '열어 보기')),
+      g.scores ? board(g) : h('p', { class: 'muted small' }, '이 게임은 점수를 저장하지 않아요.'))));
+}
+
 async function viewAdmin(parts) {
   const tab = parts[1] || 'students';
-  const tabOf = { student: 'students', 'new-student': 'students', book: 'books' };
+  const tabOf = { student: 'students', 'new-student': 'students', book: 'books', game: 'games' };
+  if (tab === 'game' && parts[2]) return viewGame({ game: parts[2], sid: null, role: 'admin' });
   adminShell(tabOf[tab] || tab, spinner());
   try {
+    if (tab === 'games') return await adminGames();
     if (tab === 'student' && parts[2]) return await adminStudent(parts[2]);
     if (tab === 'new-student') return await adminNewStudent();
     if (tab === 'book' && parts[2]) return await adminBook(parts[2]);
