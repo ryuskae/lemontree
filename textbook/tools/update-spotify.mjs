@@ -1,7 +1,7 @@
 // 스포티파이 월별 청취자 수를 받아 textbook/data/spotify.json에 적는다.
 // 깃허브 액션(.github/workflows/spotify-listeners.yml)이 매일 돌린다.
 // - 아티스트 목록: Firestore의 publicInfo/spotify 문서 (선생님이 곡 정보에 넣은 스포티파이 주소)
-// - 매달 1일(또는 손으로 돌릴 때 full=true)에는 모든 아티스트를 새로 받고,
+// - 매주 월요일(또는 손으로 돌릴 때 full=true)에는 모든 아티스트를 새로 받고,
 //   다른 날에는 아직 숫자가 없는 새 아티스트만 받는다.
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -46,7 +46,7 @@ const wanted = Object.fromEntries(Object.entries(fields).map(([id, v]) => [id, v
 let old = { updatedAt: null, artists: {} };
 try { old = JSON.parse(await readFile(OUT, 'utf8')); } catch { /* 처음 */ }
 
-const full = process.env.FULL === 'true' || new Date().getUTCDate() === 1;
+const full = process.env.FULL === 'true' || new Date().getUTCDay() === 1;   // 월요일 (한국 시각 오전 9시 17분)
 const today = new Date().toISOString().slice(0, 10);
 
 function parse(html) {
