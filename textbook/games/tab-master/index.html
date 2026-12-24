@@ -287,10 +287,11 @@
     .quiz-actions { display: flex; justify-content: center; }
 
     /* ===== 태블릿 가로 화면: 스크롤 없이 한 화면에 =====
-       오선 악보와 타브 악보를 나란히 두고, 남는 높이를 지판이 모두 쓴다 */
+       오선 악보와 타브 악보를 나란히 둔다. 지판은 실제 기타처럼 보이도록 세로 화면과 같은 가로세로 비율(1104:234)을 지킨다 */
     @media (orientation: landscape) and (min-width: 900px) and (min-height: 480px) {
-        :root { --score: 210px; --neck: clamp(168px, calc(100vh - 432px), 330px); }
-        @supports (height: 100dvh) { :root { --neck: clamp(168px, calc(100dvh - 432px), 330px); } }
+        :root { --score: 210px; --z: 1; --vh: 100vh; --neck: max(150px, min(calc((min(100vw, 1428px) - 216px) * 0.212), calc(var(--vh) - 222px - var(--score) * var(--z)))); }
+        @supports (height: 100dvh) { :root { --vh: 100dvh; } }
+        #staff-module, #tab-module, .note-pad { zoom: var(--z); }
         body { padding: 10px 14px; }
         .game-container.glass-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .top-menu-bar, .note-text-display, #board-module { grid-column: 1 / -1; }
@@ -327,11 +328,9 @@
     @media (orientation: landscape) and (min-width: 900px) and (max-width: 1140px) and (min-height: 480px) {
         .header-content, .control-group label { display: none; }
     }
-    /* 높이가 낮은 화면에서는 악보를 조금 줄인다 */
-    @media (orientation: landscape) and (min-width: 900px) and (min-height: 480px) and (max-height: 640px) {
-        :root { --neck: clamp(150px, calc(100vh - 390px), 330px); }
-        #staff-module, #tab-module, .note-pad { zoom: .8; }
-    }
+    /* 높이에 맞춰 악보 크기를 바꾼다: 넉넉하면 크게, 낮으면 조금 작게 */
+    @media (orientation: landscape) and (min-width: 1160px) and (min-height: 690px) { :root { --z: 1.25; } }
+    @media (orientation: landscape) and (min-width: 900px) and (min-height: 480px) and (max-height: 640px) { :root { --z: .8; } }
 </style>
 </head>
 <body>
