@@ -448,6 +448,30 @@
         gain.connect(audioCtx.destination);
         osc.start();
         osc.stop(audioCtx.currentTime + 2.0);
+        ringing.push(gain);
+        if (ringing.length > 8) ringing.shift();
+    }
+
+    // 코드를 맞혔을 때: 개방현까지 코드의 모든 음을 한꺼번에 울린다
+    const ringing = [];   // 방금 하나씩 누른 음들. 코드가 울리기 전에 잦아들게 한다
+    let chordOut = null;
+    function playChordSound(midis) {
+        initAudio();
+        if (!audioCtx || !midis.length) return;
+        const now = audioCtx.currentTime, t0 = now + 0.3;
+        for (const g of ringing.splice(0)) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now + 0.15, 0.05); }
+        if (!chordOut) { chordOut = audioCtx.createDynamicsCompressor(); chordOut.connect(audioCtx.destination); }   // 여러 음이 겹쳐도 소리가 깨지지 않게
+        [...midis].sort((a, b) => a - b).forEach((midi, i) => {
+            const t = t0 + i * 0.012;   // 기타를 한 번에 훑어 내리는 정도의 아주 짧은 차이
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(2.2 / midis.length, t + 0.006);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
+            osc.connect(gain); gain.connect(chordOut);
+            osc.start(t); osc.stop(t + 2.6);
+        });
     }
 
     // === 전자 교재 연동 ===
@@ -987,11 +1011,12 @@
                 noteTextEl.textContent = `정답이에요! (+${currentProblemPoints}점)`;
                 noteTextEl.style.color = "var(--good)";
                 addCumulativeScore(currentProblemPoints);
+                if (currentChord) playChordSound(currentProblem.map(t => t.info.midi));
                 
                 setTimeout(() => {
                     isProcessing = false;
                     startNewProblem();
-                }, 1400);
+                }, currentChord ? 2300 : 1400);   // 코드 소리를 들을 시간을 준다
             }
 
         } else {
@@ -1179,6 +1204,7 @@
             quizMsgEl.textContent = `정답이에요! ${c.name} (+${currentProblemPoints}점)`;
             quizMsgEl.style.color = 'var(--good)';
             addCumulativeScore(currentProblemPoints);
+            playChordSound(currentProblem.map(t => t.info.midi));
             noteTextEl.textContent = `정답이에요! ${c.name} (+${currentProblemPoints}점)`;
             noteTextEl.style.color = 'var(--good)';
         } else {
