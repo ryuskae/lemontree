@@ -518,7 +518,7 @@
         'm':     { 0:1, 3:3, 7:5 },
         '7':     { 0:1, 4:3, 7:5, 10:7 },
         'm7':    { 0:1, 3:3, 7:5, 10:7 },
-        'maj7':  { 0:1, 4:3, 7:5, 11:7 },
+        'M7':  { 0:1, 4:3, 7:5, 11:7 },
         'sus2':  { 0:1, 2:2, 7:5 },
         'sus4':  { 0:1, 5:4, 7:5 },
         '7sus4': { 0:1, 5:4, 7:5, 10:7 },
@@ -547,17 +547,18 @@
         shape('E', '', [0,2,2,1,0,0]),     shape('E', '7', [0,2,0,1,0,0]),     shape('E', 'm', [0,2,2,0,0,0]),
         shape('F', '', [1,3,3,2,1,1]),     shape('F', '7', [1,3,1,2,1,1]),
         shape('G', '', [3,2,0,0,0,3]),     shape('G', '7', [3,2,0,0,0,1]),
+        shape('A', 'm7', [null,0,2,0,1,0]), shape('D', 'm7', [null,null,0,2,1,1]), shape('E', 'm7', [0,2,0,0,0,0]),
     ];
     const BASIC_NAMES = new Set(BASIC_CHORDS.map(c => c.name));
 
     // 옮겨 잡는 코드 폼: 6번 줄 근음(E 폼)과 5번 줄 근음(A 폼). 숫자는 근음 프렛에서 몇 칸 떨어졌는지
     const E_FORM = {
         '': [0,2,2,1,0,0], 'm': [0,2,2,0,0,0], '7': [0,2,0,1,0,0], 'm7': [0,2,0,0,0,0],
-        'maj7': [0,null,1,1,0,null], 'm7(♭5)': [0,null,0,0,-1,null],
+        'M7': [0,null,1,1,0,null], 'm7(♭5)': [0,null,0,0,-1,null],
     };
     const A_FORM = {
         '': [null,0,2,2,2,0], 'm': [null,0,2,2,1,0], '7': [null,0,2,0,2,0], 'm7': [null,0,2,0,1,0],
-        'maj7': [null,0,2,1,2,0], 'dim': [null,0,1,2,1,null], 'dim7': [null,0,1,-1,1,null],
+        'M7': [null,0,2,1,2,0], 'dim': [null,0,1,2,1,null], 'dim7': [null,0,1,-1,1,null],
         'm7(♭5)': [null,0,1,0,1,null], 'aug': [null,0,-1,-2,-2,null],
     };
     function movable(forms, rootString, qualities) {
@@ -574,28 +575,28 @@
         return out;
     }
     // 응용 코드라도 바레로 잡는 폼이면 바레 코드에 넣는다 (Bsus4, B♭7sus4, A6 …)
-    const E_BARRE = { ...E_FORM, 'maj7': [0,2,1,1,0,0], 'sus4': [0,2,2,2,0,0], '7sus4': [0,2,0,2,0,0] };
+    const E_BARRE = { ...E_FORM, 'M7': [0,2,1,1,0,0], 'sus4': [0,2,2,2,0,0], '7sus4': [0,2,0,2,0,0] };
     const A_BARRE = { ...A_FORM, 'sus2': [null,0,2,2,0,0], 'sus4': [null,0,2,2,3,0], '7sus4': [null,0,2,0,3,0], '6': [null,0,2,2,2,2] };
     const BARRE_CHORDS = [
-        ...movable(E_BARRE, 6, ['', 'm', '7', 'm7', 'maj7', 'sus4', '7sus4']),
-        ...movable(A_BARRE, 5, ['', 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', '7sus4', '6']),
+        ...movable(E_BARRE, 6, ['', 'm', '7', 'm7', 'M7', 'sus4', '7sus4']),
+        ...movable(A_BARRE, 5, ['', 'm', '7', 'm7', 'M7', 'sus2', 'sus4', '7sus4', '6']),
         shape('A', '6', [null,0,2,2,2,2]),
-    ].filter(c => !BASIC_NAMES.has(c.name));
+    ].filter(c => c.q === 'm7' || !BASIC_NAMES.has(c.name));   // m7은 바레로 잡는 자리면 이름이 같아도 바레 코드에 둔다
     // 응용 코드: 바레로 잡는 폼은 넣지 않는다 (바레 폼은 모두 바레 코드에 있다)
     const APPLIED_CHORDS = [
         shape('A', 'sus2', [null,0,2,2,0,0]), shape('D', 'sus2', [null,null,0,2,3,0]), shape('C', 'sus2', [null,3,0,0,1,3]),
         shape('E', 'sus2', [0,2,4,4,0,0]), shape('G', 'sus2', [3,0,0,0,3,3]),
         shape('A', 'sus4', [null,0,2,2,3,0]), shape('D', 'sus4', [null,null,0,2,3,3]), shape('E', 'sus4', [0,2,2,2,0,0]), shape('G', 'sus4', [3,3,0,0,1,3]),
         shape('A', '7sus4', [null,0,2,0,3,0]), shape('E', '7sus4', [0,2,0,2,0,0]), shape('D', '7sus4', [null,null,0,2,1,3]), shape('G', '7sus4', [3,3,0,0,1,1]),
-        shape('A', 'maj7', [null,0,2,1,2,0]), shape('D', 'maj7', [null,null,0,2,2,2]), shape('E', 'maj7', [0,2,1,1,0,0]),
-        shape('G', 'maj7', [3,2,0,0,0,2]), shape('C', 'maj7', [null,3,2,0,0,0]), shape('F', 'maj7', [null,null,3,2,1,0]),
+        shape('A', 'M7', [null,0,2,1,2,0]), shape('D', 'M7', [null,null,0,2,2,2]), shape('E', 'M7', [0,2,1,1,0,0]),
+        shape('G', 'M7', [3,2,0,0,0,2]), shape('C', 'M7', [null,3,2,0,0,0]), shape('F', 'M7', [null,null,3,2,1,0]),
         shape('C', 'add9', [null,3,2,0,3,0]), shape('G', 'add9', [3,null,0,2,0,3]), shape('E', 'add9', [0,2,2,1,0,2]),
         shape('A', 'add9', [null,0,2,4,2,0]), shape('F', 'add9', [null,null,3,2,1,3]),
         shape('G', '6', [3,2,0,0,0,0]), shape('D', '6', [null,null,0,2,0,2]), shape('C', '6', [null,3,2,2,1,0]),
         shape('E', '6', [0,2,2,1,2,0]),
         shape('D', 'dim7', [null,null,0,1,0,1]), shape('C', 'aug', [null,3,2,1,1,0]),
         // 손가락 네 개로 잡아 옮기는 폼 (바레 없음)
-        ...movable(E_FORM, 6, ['maj7', 'm7(♭5)']),
+        ...movable(E_FORM, 6, ['M7', 'm7(♭5)']),
         ...movable(A_FORM, 5, ['dim', 'dim7', 'm7(♭5)', 'aug']),
     ];
     // 파워 코드: 6·5·4번 줄의 근음 위에 바로 윗줄 2프렛 높은 완전5도를 쌓는다 (E5, A5, D5는 개방현 근음)
@@ -703,7 +704,7 @@
     for (const [k, set] of Object.entries(CHORD_SETS)) for (const c of set.chords) {
         c.key = `${k}:` + [6, 5, 4, 3, 2, 1].map(st => c.notes.find(n => n.s === st)?.f ?? 'x').join('-');
         const pressed = c.notes.filter(n => n.f > 0);
-        const rank = Math.max(0, ['', 'm', '7', 'm7', 'maj7', 'sus4', 'sus2', '7sus4', 'add9', '6', 'dim', 'm7(♭5)', 'dim7', 'aug'].indexOf(c.q));
+        const rank = Math.max(0, ['', 'm', '7', 'm7', 'M7', 'sus4', 'sus2', '7sus4', 'add9', '6', 'dim', 'm7(♭5)', 'dim7', 'aug'].indexOf(c.q));
         // 바레 코드의 sus·6 코드는 네 프렛 위의 기본 바레 코드만큼 어렵다고 본다
         c.diff = Math.max(...pressed.map(n => n.f)) + pressed.length * 0.5 + rank * (k === 'applied' ? 0.25 : 0.1) + (k === 'barre' && rank > 4 ? 4 : 0);
     }
@@ -1185,11 +1186,11 @@
     // (A, B♭처럼 뒤에 붙는 표기가 없는 코드는 '없음'을 직접 고른다. 학생들이 모르는 '메이저'라는 말은 쓰지 않는다. 파워 코드는 종류가 모두 같으니 앞의 두 칸만 묻는다)
     const NONE = '-';
     const QUALITY_CHOICES = {
-        basic:   [NONE, 'm', '7'],
-        barre:   [NONE, 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', '7sus4', '6'],
-        applied: ['maj7', 'sus2', 'sus4', '7sus4', '6', 'add9', 'dim', 'dim7', 'm7(♭5)', 'aug'],
+        basic:   [NONE, 'm', '7', 'm7'],
+        barre:   [NONE, 'm', '7', 'm7', 'M7', 'sus2', 'sus4', '7sus4', '6'],
+        applied: ['M7', 'sus2', 'sus4', '7sus4', '6', 'add9', 'dim', 'dim7', 'm7(♭5)', 'aug'],
     };
-    const QUALITY_LABEL = { [NONE]: '없음', 'm': 'm (마이너)', 'maj7': 'maj7 (M7)' };
+    const QUALITY_LABEL = { [NONE]: '없음', 'm': 'm (마이너)' };
     const nameModalEl = document.getElementById('name-modal');
     const nameQuizEl = document.getElementById('name-quiz');
     const quizMsgEl = document.getElementById('quiz-msg');
