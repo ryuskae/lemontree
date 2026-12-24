@@ -486,6 +486,15 @@ export async function addGameScore(game, sid, points, initials) {
   await withTimeout(setDoc(doc(db, 'gameScores', gameScoreId(game, sid)),
     { game, sid, initials, score: increment(points), updatedAt: Date.now() }, { merge: true }));
 }
+// 게임별 학생 실력 기록(어떤 문제를 잘 맞히고 틀리는지). 랭킹에 섞이지 않게 '{게임}-skill'이라는 이름으로 따로 둔다
+export async function getGameSkill(game, sid) {
+  const s = await withTimeout(getDoc(doc(db, 'gameScores', gameScoreId(`${game}-skill`, sid))));
+  return s.exists() ? s.data().skill || '' : '';
+}
+export async function saveGameSkill(game, sid, skill, initials) {
+  await withTimeout(setDoc(doc(db, 'gameScores', gameScoreId(`${game}-skill`, sid)),
+    { game: `${game}-skill`, sid, initials, score: 0, skill, updatedAt: Date.now() }));
+}
 export async function listGameScores(game) {
   const snap = await withTimeout(getDocs(query(collection(db, 'gameScores'), where('game', '==', game))));
   return snap.docs.map((d) => d.data());

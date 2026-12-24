@@ -411,6 +411,14 @@ async function viewGame({ game, sid, role }) {
   const frame = h('iframe', { class: 'game-frame', src: g.src, title: g.title, allow: g.mic ? 'microphone; autoplay' : 'autoplay; fullscreen' });
   watchFrameActivity(frame);
   let score = null;
+  let skillReady = false, skillData = null, skillTimer = 0;
+  function flushSkill() {
+    clearTimeout(skillTimer); skillTimer = 0;
+    if (skillData == null) return;
+    const data = skillData; skillData = null;
+    store.saveGameSkill(g.id, sid, data, initials).catch(() => {});
+  }
+  const onHide = () => { if (document.visibilityState === 'hidden') flushSkill(); };
 
   const reply = (msg) => frame.contentWindow?.postMessage({ type: 'lt-game', game: g.id, ...msg }, location.origin);
   async function onMessage(e) {
@@ -418,8 +426,20 @@ async function viewGame({ game, sid, role }) {
     const m = e.data || {};
     if (m.type !== 'lt-game' || m.game !== g.id || !g.scores) return;
     if (m.action === 'ready') {
-      score = preview ? 0 : await store.getGameScore(g.id, sid).catch(() => 0);
-      reply({ action: 'init', score, me: initials, preview });
+      let skill = '';
+      if (!preview) {
+        [score, skill] = await Promise.all([
+          store.getGameScore(g.id, sid).catch(() => 0),
+          // 실력 기록을 못 읽었으면 이번에는 저장하지 않는다 (예전 기록을 덮어쓰지 않게)
+          store.getGameSkill(g.id, sid).then((v) => { skillReady = true; return v; }).catch(() => ''),
+        ]);
+      } else score = 0;
+      reply({ action: 'init', score, skill, me: initials, preview });
+    } else if (m.action === 'skill') {
+      // 문제마다 저장하지 않고, 조금 모았다가 한 번에 저장한다
+      if (preview || !skillReady || typeof m.data !== 'string' || m.data.length > 60000) return;
+      skillData = m.data;
+      if (!skillTimer) skillTimer = setTimeout(flushSkill, 8000);
     } else if (m.action === 'add' && preview) {
       score = (score || 0) + Math.max(0, Math.round(Number(m.points)) || 0);
       reply({ action: 'score', score });
@@ -440,7 +460,8 @@ async function viewGame({ game, sid, role }) {
     }
   }
   window.addEventListener('message', onMessage);
-  leaveGame = () => window.removeEventListener('message', onMessage);
+  document.addEventListener('visibilitychange', onHide);
+  leaveGame = () => { window.removeEventListener('message', onMessage); document.removeEventListener('visibilitychange', onHide); flushSkill(); };
 
   app.replaceChildren(h('div', { class: 'game-view' },
     h('div', { class: 'game-bar' },

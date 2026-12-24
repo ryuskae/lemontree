@@ -309,4 +309,10 @@ export async function addGameScore(game, sid, points, initials) {
   db.gameScores[k] = { ...cur, initials, score: (cur.score || 0) + points, updatedAt: Date.now() };
   save();
 }
+export async function getGameSkill(game, sid) { return (db.gameScores || {})[gameScoreId(`${game}-skill`, sid)]?.skill || ''; }
+export async function saveGameSkill(game, sid, skill, initials) {
+  db.gameScores = db.gameScores || {};
+  db.gameScores[gameScoreId(`${game}-skill`, sid)] = { game: `${game}-skill`, sid, initials, score: 0, skill, updatedAt: Date.now() };
+  save();
+}
 export async function listGameScores(game) { return Object.values(db.gameScores || {}).filter((r) => r.game === game).map(clone); }
