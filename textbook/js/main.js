@@ -31,7 +31,13 @@ async function boot() {
   window.addEventListener('hashchange', route);
   // 앱을 켜 둔 채로 휴면이 된 학생도 다시 화면을 볼 때 로그아웃시킨다
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckStudent(); });
-  route();
+  // 앱이 저절로 다시 불러와졌을 때 보던 교재가 혼자 열려 연습 기록이 생기지 않게, 학생은 언제나 첫 화면에서 시작한다.
+  // (교재를 누르면 보던 쪽부터 열린다)
+  const student = location.hash.match(/^(#\/)(?:read|game)\//) && session?.role === 'student';
+  const kiosk = session?.role === 'kiosk' && location.hash.match(/^#\/k\/[^/?]+(?=\/(?:read|game)\/)/);
+  if (student) history.replaceState(null, '', '#/');
+  else if (kiosk) history.replaceState(null, '', kiosk[0]);
+  route().finally(() => { booting = false; });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   watchUpdates();
 }
@@ -50,7 +56,7 @@ async function checkUpdate() {
   } catch { /* 인터넷이 안 되면 다음에 다시 확인 */ }
 }
 function applyUpdate() {
-  if (!updateReady || reader) return false;
+  if (!updateReady || reader || loggingOut) return false;
   if (document.querySelector('.sheet-back')) return false;
   const a = document.activeElement;
   if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value) return false;
@@ -272,11 +278,13 @@ const IDLE_LIMIT = 60 * 60 * 1000;
 const IDLE_KEY = 'lt-kiosk-active';
 let lastActive = Number(localStorage.getItem(IDLE_KEY)) || Date.now();
 let lastSaved = 0;
+let booting = true;     // 앱이 켜지는 동안 만진 것은 세지 않는다. 오래 비운 것을 먼저 판단해야 한다
+let loggingOut = false; // 자동 로그아웃이 끝나기 전에 업데이트로 다시 불러오면 로그인이 풀리지 않은 채 남으므로, 그동안 업데이트를 미룬다
 function markActive() {
   lastActive = Date.now();
   if (lastActive - lastSaved > 30000) { lastSaved = lastActive; try { localStorage.setItem(IDLE_KEY, String(lastActive)); } catch { /* 저장 공간이 없으면 넘어간다 */ } }
 }
-for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, markActive, { capture: true, passive: true });
+for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, () => { if (!booting) markActive(); }, { capture: true, passive: true });
 // 같은 사이트의 화면(게임)을 iframe으로 열 때, 그 안에서 만진 것도 센다
 function watchFrameActivity(frame) {
   frame.addEventListener('load', () => {
@@ -285,19 +293,23 @@ function watchFrameActivity(frame) {
 }
 // 1시간이 지났으면 로그아웃하고 true를 돌려준다
 async function idleCheck() {
+  if (loggingOut) return true;
   const role = store.currentSession()?.role;
   const kioskStudent = role === 'kiosk' && location.hash.startsWith('#/k/');
   if (!kioskStudent && role !== 'student') return false;
   if (Date.now() - lastActive < IDLE_LIMIT) return false;
   writeVisit(null);
-  markActive();
-  if (kioskStudent) { nav('#/'); return true; }
-  // 교재를 보던 중이면 연습 기록을 먼저 저장한 뒤 로그아웃한다
-  if (reader) { const r = reader; reader = null; await r.exit(false); }
-  if (leaveGame) { leaveGame(); leaveGame = null; }
-  await store.logout().catch(() => {});
-  session = null;
-  if (location.hash === '#/' || location.hash === '') viewLogin(); else nav('#/');
+  if (kioskStudent) { markActive(); nav('#/'); return true; }
+  loggingOut = true;
+  try {
+    // 교재를 보던 중이면 연습 기록을 먼저 저장한 뒤 로그아웃한다 (인터넷이 끊겨 있으면 4초까지만 기다린다)
+    if (reader) { const r = reader; reader = null; await Promise.race([r.exit(false), new Promise((ok) => setTimeout(ok, 4000))]); }
+    if (leaveGame) { leaveGame(); leaveGame = null; }
+    await store.logout().catch(() => {});
+    session = null;
+    markActive();
+  } finally { loggingOut = false; }
+  if (location.hash === '#/' || location.hash === '') { if (!applyUpdate()) viewLogin(); } else nav('#/');
   return true;
 }
 setInterval(idleCheck, 60 * 1000);

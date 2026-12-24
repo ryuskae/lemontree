@@ -455,11 +455,11 @@
     // 코드를 맞혔을 때: 개방현까지 코드의 모든 음을 한꺼번에 울린다
     const ringing = [];   // 방금 하나씩 누른 음들. 코드가 울리기 전에 잦아들게 한다
     let chordOut = null;
-    function playChordSound(midis) {
+    function playChordSound(midis, wait = 0.15) {   // wait: 코드가 울리기까지 기다리는 시간(초)
         initAudio();
         if (!audioCtx || !midis.length) return;
-        const now = audioCtx.currentTime, t0 = now + 0.3;
-        for (const g of ringing.splice(0)) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now + 0.15, 0.05); }
+        const now = audioCtx.currentTime, t0 = now + wait;
+        for (const g of ringing.splice(0)) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, Math.max(now, t0 - 0.25), 0.05); }
         if (!chordOut) { chordOut = audioCtx.createDynamicsCompressor(); chordOut.connect(audioCtx.destination); }   // 여러 음이 겹쳐도 소리가 깨지지 않게
         [...midis].sort((a, b) => a - b).forEach((midi, i) => {
             const t = t0 + i * 0.012;   // 기타를 한 번에 훑어 내리는 정도의 아주 짧은 차이
@@ -1011,12 +1011,12 @@
                 noteTextEl.textContent = `정답이에요! (+${currentProblemPoints}점)`;
                 noteTextEl.style.color = "var(--good)";
                 addCumulativeScore(currentProblemPoints);
-                if (currentChord) playChordSound(currentProblem.map(t => t.info.midi));
+                if (currentChord) playChordSound(currentProblem.map(t => t.info.midi), 0.9);   // 마지막에 누른 음을 따로 듣고 나서
                 
                 setTimeout(() => {
                     isProcessing = false;
                     startNewProblem();
-                }, currentChord ? 2300 : 1400);   // 코드 소리를 들을 시간을 준다
+                }, currentChord ? 3000 : 1400);   // 코드 소리를 들을 시간을 준다
             }
 
         } else {
