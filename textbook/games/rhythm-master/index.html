@@ -33,26 +33,33 @@
     .points b { font-size: 21px; }
     .btn { min-height: 44px; border: 1px solid var(--line-2); background: var(--surface); border-radius: 12px; padding: 0 16px; font-size: 15px; font-weight: 700; }
 
-    .message { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px 16px; font-size: 18px; font-weight: 800; text-align: center; }
+    /* 문제와 보기는 가운데에 모아 둔다 */
+    .message, .question, .options { max-width: 760px; }
+    .message { min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 16px; font-weight: 700; text-align: center; }
     .message.good { color: var(--good); } .message.bad { color: var(--red); }
-    .next { flex-shrink: 0; min-height: 44px; white-space: nowrap; border: 0; background: var(--yellow); border-radius: 14px; padding: 0 22px; font-size: 16px; font-weight: 800; color: var(--ink); }
+    .next { flex-shrink: 0; min-height: 40px; white-space: nowrap; border: 0; background: var(--yellow); border-radius: 12px; padding: 0 18px; font-size: 15px; font-weight: 700; color: var(--ink); }
 
-    .question { flex: 0 0 24vh; min-height: 120px; display: flex; padding: 8px 14px; }
+    .question { flex: 0 0 auto; height: clamp(96px, 14vh, 116px); display: flex; padding: 16px 24px; }
     .sheet { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
     .sheet svg { width: 100%; height: 100%; display: block; }
 
-    .options { flex: 1 0 auto; display: flex; flex-direction: column; gap: 9px; }
-    .opt { flex: 1 1 0; min-height: 60px; max-height: 104px; display: flex; align-items: center; gap: 14px; padding: 4px 16px; border-width: 2px; }
-    .opt .num { width: 22px; font-size: 20px; font-weight: 800; text-align: center; color: var(--muted); }
-    .play { min-width: 118px; min-height: 48px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 800; }
-    .play.on { background: var(--yellow); color: var(--ink); }
-    .opt .sheet { position: relative; align-self: stretch; }
+    .options { display: flex; flex-direction: column; overflow: hidden; flex: 0 0 auto; }
+    .opt { height: clamp(62px, 10vh, 80px); display: flex; align-items: center; gap: 14px; padding: 0 18px; }
+    .opt + .opt { border-top: 1px solid var(--line); }
+    .opt .num { width: 14px; font-size: 14px; font-weight: 700; text-align: center; color: var(--muted); }
+    .play { flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--yellow-soft); display: grid; place-items: center; }
+    .play svg { width: 18px; height: 18px; fill: var(--ink); }
+    .play .i-stop, .play.on .i-play { display: none; } .play.on .i-stop { display: block; }
+    .play.on { background: var(--yellow); }
+    .opt .sheet { position: relative; align-self: stretch; margin: 6px 0; }
     .opt .sheet svg { position: absolute; inset: 0; }   /* 악보가 그려져도 칸 높이가 바뀌지 않게 */
-    .choose { min-width: 104px; min-height: 48px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); font-size: 16px; font-weight: 800; }
-    .choose:hover { background: var(--yellow-soft); }
-    .tag { min-width: 104px; text-align: center; font-size: 16px; font-weight: 800; }
-    .opt.right { border-color: var(--good); background: var(--good-soft); } .opt.right .tag { color: var(--good); }
-    .opt.wrong { border-color: var(--red); background: var(--red-soft); } .opt.wrong .tag { color: var(--red); }
+    .bar { width: 100%; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }   /* 듣는 동안 차오르는 줄 */
+    .bar i { display: block; height: 100%; background: var(--yellow-strong); transform: scaleX(0); transform-origin: left; }
+    .choose { flex-shrink: 0; min-height: 40px; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 700; }
+    .choose:hover { background: var(--yellow-soft); border-color: var(--yellow-strong); }
+    .tag { flex-shrink: 0; min-width: 62px; text-align: center; font-size: 14px; font-weight: 700; }
+    .opt.right { background: var(--good-soft); } .opt.right .tag { color: var(--good); }
+    .opt.wrong { background: var(--red-soft); } .opt.wrong .tag { color: var(--red); }
 
     .modal { position: fixed; inset: 0; max-width: none; display: none; align-items: center; justify-content: center; background: rgba(20,20,20,.35); }
     .modal.show { display: flex; }
@@ -68,12 +75,12 @@
 
     @media (max-width: 720px) {
         body { padding: 10px; gap: 8px; }
-        header { padding: 10px; } header > div:first-child { display: none; } .message { font-size: 15px; }
+        header { padding: 10px; } header > div:first-child { display: none; } .message { font-size: 14px; }
         .points { padding: 3px 14px; display: flex; gap: 8px; align-items: center; } .points b { font-size: 17px; }
-        .seg button { padding: 0 11px; } .question { flex-basis: 18vh; min-height: 96px; }
-        .opt { gap: 8px; padding: 4px 10px; } .play, .choose, .tag { min-width: 78px; font-size: 14px; } .play { padding: 0 8px; }
+        .seg button { padding: 0 11px; } .question { height: 92px; padding: 12px 14px; }
+        .opt { gap: 10px; padding: 0 12px; } .choose { padding: 0 13px; } .tag { min-width: 54px; font-size: 13px; }
     }
-    @media (prefers-reduced-motion: no-preference) { .opt, .play { transition: background .15s, border-color .15s; } }
+    @media (prefers-reduced-motion: no-preference) { .opt, .play, .choose { transition: background .15s, border-color .15s; } }
 </style>
 </head>
 <body>
@@ -95,9 +102,9 @@
     </div>
 </header>
 
-<div class="card message" id="message">문제를 준비하고 있어요.</div>
+<div class="message" id="message">문제를 준비하고 있어요.</div>
 <div class="card question"><div class="sheet" id="question"></div></div>
-<div class="options" id="options"></div>
+<div class="card options" id="options"></div>
 
 <div class="modal" id="board">
     <div class="card">
@@ -153,7 +160,7 @@
         clearTimeout(p.timer);
         p.bus.gain.cancelScheduledValues(ac.currentTime); p.bus.gain.setTargetAtTime(0, ac.currentTime, 0.01);
         for (const o of p.oscs) { try { o.stop(ac.currentTime + 0.08); } catch (e) {} }
-        p.btn.classList.remove('on'); p.btn.textContent = p.label;
+        p.btn.classList.remove('on'); p.fill?.cancel();
     }
     function note(t, sec, out, oscs) {
         const f = 261.626, g = ac.createGain(), lp = ac.createBiquadFilter();
@@ -185,8 +192,9 @@
         bus = ac.createGain(); bus.gain.value = 0.9; bus.connect(ac.destination);
         for (let i = 0; i < 4; i++) tick(t0 + i * beat, i === 0, bus, oscs);
         for (const s of toSounds(text)) note(t0 + s.at * beat / 4, s.len * beat / 4, bus, oscs);
-        playing = { btn, oscs, bus, label: '▶ 다시 듣기', timer: setTimeout(stopSound, (4 * beat + 0.2) * 1000) };
-        btn.classList.add('on'); btn.textContent = '■ 멈추기';
+        const fill = btn.parentElement.querySelector('.bar i')?.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 4 * beat * 1000, delay: 80, fill: 'both' });
+        playing = { btn, oscs, bus, fill, timer: setTimeout(stopSound, (4 * beat + 0.2) * 1000) };
+        btn.classList.add('on');
     }
 
     // ---------- 악보 ----------
@@ -209,9 +217,10 @@
     }
 
     // ---------- 진행 ----------
+    const ICONS = '<svg class="i-play" viewBox="0 0 18 18"><path d="M5.2 2.7v12.6c0 .7.8 1.1 1.4.7l9-6.3c.5-.3.5-1.1 0-1.4l-9-6.3c-.6-.4-1.4 0-1.4.7z"/></svg><svg class="i-stop" viewBox="0 0 18 18"><rect x="3.5" y="3.5" width="11" height="11" rx="2"/></svg>';
     let level = Number(saved('rm-level', '4')), problem = null, answered = false, timer = 0, turn = 0, lastAnswer = '';
     if (!ITEMS[level]) level = 4;
-    const say = (text, cls = '') => { $('message').className = `card message ${cls}`; $('message').textContent = text; };
+    const say = (text, cls = '') => { $('message').className = `message ${cls}`; $('message').textContent = text; };
 
     async function next() {
         clearTimeout(timer); stopSound();
@@ -223,8 +232,8 @@
         document.querySelectorAll('#levels button').forEach(b => b.classList.toggle('on', Number(b.dataset.level) === level));
         say(`보기를 들어 보고, 악보와 같은 리듬을 고르세요. (+${POINTS[level]}점)`);
         $('options').replaceChildren(...problem.options.map((text, i) => {
-            const row = document.createElement('div'); row.className = 'card opt';
-            row.innerHTML = `<span class="num">${i + 1}</span><button class="play">▶ 듣기</button><div class="sheet"></div><button class="choose">선택</button>`;
+            const row = document.createElement('div'); row.className = 'opt';
+            row.innerHTML = `<span class="num">${i + 1}</span><button class="play" aria-label="${i + 1}번 듣기">${ICONS}</button><div class="sheet"><div class="bar"><i></i></div></div><button class="choose">선택</button>`;
             const btn = row.querySelector('.play');
             btn.onclick = () => play(text, btn);
             row.querySelector('.choose').onclick = () => answer(i, my);
@@ -241,7 +250,7 @@
         [...$('options').children].forEach((row, k) => {
             const tag = document.createElement('span'); tag.className = 'tag';
             if (k === p.correct) { row.classList.add('right'); tag.textContent = '정답'; }
-            else if (k === i) { row.classList.add('wrong'); tag.textContent = '내가 고른 답'; }
+            else if (k === i) { row.classList.add('wrong'); tag.textContent = '내 답'; }
             row.querySelector('.choose').replaceWith(tag);
         });
         const sheetOf = (k) => $('options').children[k].querySelector('.sheet');

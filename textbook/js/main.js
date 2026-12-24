@@ -401,6 +401,8 @@ async function viewStudentHome(sid, role) {
         ? h('button', { class: 'btn ghost small', onclick: () => nav('#/') }, '로그아웃')
         : h('button', { class: 'linkish quiet', onclick: async () => { if (await confirmBox('로그아웃할까요?', { ok: '로그아웃' })) { await store.logout(); nav('#/'); } } }, '로그아웃'),
       brand(`${st.name}님`)),
+    // 공지: 집에서 접속하는 주소. 누르는 링크가 아니라 글로만 보여 준다
+    h('div', { class: 'notice-bar' }, h('b', null, '공지'), h('span', null, '이 교재는 ', h('strong', null, 'https://ryuskae.github.io/lemontree/textbook/'), ' 로 접속할 수 있습니다.')),
     h('main', { class: 'student-home' },
       h('div', { class: 'home-hello' }, h('h1', null, '오늘도 연습해 볼까요?')),
       sections.length ? sections : h('div', { class: 'empty' }, '아직 배정된 교재가 없어요. 선생님께 말씀해 주세요.'),

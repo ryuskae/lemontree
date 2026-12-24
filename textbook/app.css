@@ -151,6 +151,10 @@ select.input:disabled { background-color: var(--bg); }
 .kiosk-foot { margin-top: 56px; text-align: center; }
 
 /* ---------- 학생 홈 ---------- */
+.notice-bar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 9px 20px; background: var(--yellow-soft); border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--ink-2); word-break: keep-all; }
+.notice-bar b { flex: none; padding: 1px 9px; border-radius: 999px; background: var(--yellow); color: var(--ink); font-size: 12px; font-weight: 800; }
+.notice-bar strong { color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+@media (max-width: 600px) { .notice-bar { padding: 8px 12px; gap: 8px; justify-content: flex-start; font-size: 13px; letter-spacing: -0.02em; } .notice-bar strong { display: block; } }
 .student-home { padding: 28px 20px 56px; max-width: 1040px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
 .home-hello h1 { font-size: 30px; }
 .shelf-title { font-size: 15px; font-weight: 800; color: var(--ink-2); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }

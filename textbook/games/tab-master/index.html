@@ -133,8 +133,8 @@
     .open-string-label { position: relative; left: 100px; width: 46px; text-align: center; font-size: 14px; font-weight: 800; color: #e2e8f0; margin-bottom: 8px; }
     .guitar-container { display: flex; align-items: center; position: relative; box-shadow: 0 20px 40px rgba(0,0,0,0.6); border-radius: 12px; }
 
-    .headstock { width: 100px; height: 234px; background-color: var(--guitar-head); border-radius: 12px 0 0 12px; border: 2px solid #b48554; position: relative; z-index: 2; flex-shrink: 0; }
-    .nut { width: 10px; height: 234px; background: #f8fafc; border-right: 3px solid #94a3b8; border-left: 2px solid #cbd5e1; z-index: 3; flex-shrink: 0; }
+    .headstock { width: 100px; height: var(--neck); background-color: var(--guitar-head); border-radius: 12px 0 0 12px; border: 2px solid #b48554; position: relative; z-index: 2; flex-shrink: 0; }
+    .nut { width: 10px; height: var(--neck); background: #f8fafc; border-right: 3px solid #94a3b8; border-left: 2px solid #cbd5e1; z-index: 3; flex-shrink: 0; }
     
     .peg { position: absolute; width: 14px; height: 24px; background: linear-gradient(to right, #f8fafc, #cbd5e1); border: 1px solid #94a3b8; }
     .peg.top { top: -20px; border-radius: 4px 4px 0 0; } .peg.bottom { bottom: -20px; border-radius: 0 0 4px 4px; }
@@ -143,7 +143,7 @@
     .post-t1 { left: 17px; top: 25%; } .post-t2 { left: 47px; top: 25%; } .post-t3 { left: 77px; top: 25%; }
     .post-b1 { left: 17px; top: 75%; } .post-b2 { left: 47px; top: 75%; } .post-b3 { left: 77px; top: 75%; }
 
-    .fretboard { display: flex; height: 234px; flex-grow: 1; background: var(--guitar-neck); border-top: 3px solid #000; border-bottom: 3px solid #000; position: relative; border-radius: 0 8px 8px 0; overflow: hidden; }
+    .fretboard { display: flex; height: var(--neck); flex-grow: 1; background: var(--guitar-neck); border-top: 3px solid #000; border-bottom: 3px solid #000; position: relative; border-radius: 0 8px 8px 0; overflow: hidden; }
     .fret-column { flex: 1; border-right: 4px solid var(--guitar-frets); display: flex; flex-direction: column; position: relative; }
     .fret-column:last-child { border-right: none; }
     
@@ -190,7 +190,7 @@
     :root {
         --bg: #f4f4f1; --surface: #ffffff; --ink: #141414; --ink-2: #3b3b38; --muted: #8a8a84;
         --line: #e6e6e0; --line-2: #d9d9d2; --yellow: #ffd43b; --yellow-strong: #fcc419; --yellow-soft: #fff5cc;
-        --red: #ef4458; --good: #1f7a4d; --stage: #ebebe6;
+        --red: #ef4458; --good: #1f7a4d; --stage: #ebebe6; --neck: 234px;
         --color-primary: #fcc419; --color-secondary: #3b3b38; --color-success: #1f7a4d; --color-error: #ef4458;
         --font-main: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
     }
@@ -242,7 +242,7 @@
         z-index: 20; pointer-events: none; box-shadow: 0 0 0 2px #fff; }
     /* 줄 옆에 늘 보이는 개방현 음이름. 코드를 다 짚었을 때 근음이 개방현이면 글자가 빨갛고 커진다
        (빨간 원은 '누르는 자리'라는 뜻이므로 개방현에는 쓰지 않는다) */
-    .open-strings { width: 46px; height: 234px; flex-shrink: 0; display: flex; flex-direction: column; padding: 3px 0; background: #c99a63;
+    .open-strings { width: 46px; height: var(--neck); flex-shrink: 0; display: flex; flex-direction: column; padding: 3px 0; background: #c99a63;
         border-top: 2px solid #b48554; border-bottom: 2px solid #b48554; z-index: 3; }
     .open-note { flex: 1; display: flex; align-items: center; justify-content: center; }
     .open-note span { width: 31px; height: 31px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -262,12 +262,13 @@
         display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; }
     .note-head.named.miss { background: var(--red); }
     .note-head.named ~ .accidental { left: -32px; }
-    .note-pad { display: none; grid-template-columns: repeat(14, 1fr); gap: 8px; margin-top: 14px; }
+    .note-pad { display: none; grid-template-columns: repeat(14, 1fr); gap: 8px; }
     .note-pad button { grid-column: span 2; height: 58px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); color: var(--ink);
         font: 800 21px var(--font-main); cursor: pointer; }
     .note-pad button.acc { font-size: 16px; height: 50px; background: var(--ink-2); color: #fff; border-color: var(--ink-2); }
     .note-pad button.good { background: var(--good); border-color: var(--good); color: #fff; }
     .note-pad button.bad { background: var(--red); border-color: var(--red); color: #fff; }
+    @media (max-width: 600px) { .note-pad { gap: 5px; } .note-pad button.acc { font-size: 12px; padding: 0; line-height: 1.25; } }   /* 폰에서 두 이름이 단추 밖으로 나가지 않게 */
     body.note-mode .note-pad { display: grid; }
     body.note-mode #tab-module, body.note-mode .section-header { display: none; }
     body.note-mode .staff-container { height: 200px; padding-top: 55px; }
@@ -284,6 +285,53 @@
     .name-quiz select { font-size: 18px; padding: 10px 12px; min-width: 96px; }
     .quiz-msg { min-height: 22px; text-align: center; font-weight: 700; margin: 0 0 12px; }
     .quiz-actions { display: flex; justify-content: center; }
+
+    /* ===== 태블릿 가로 화면: 스크롤 없이 한 화면에 =====
+       오선 악보와 타브 악보를 나란히 두고, 남는 높이를 지판이 모두 쓴다 */
+    @media (orientation: landscape) and (min-width: 900px) and (min-height: 480px) {
+        :root { --score: 210px; --neck: clamp(168px, calc(100vh - 432px), 330px); }
+        @supports (height: 100dvh) { :root { --neck: clamp(168px, calc(100dvh - 432px), 330px); } }
+        body { padding: 10px 14px; }
+        .game-container.glass-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .top-menu-bar, .note-text-display, #board-module { grid-column: 1 / -1; }
+        .top-menu-bar { flex-wrap: nowrap; padding: 8px 16px; gap: 14px; min-height: 62px; }
+        .header-content h1 { font-size: 19px; white-space: nowrap; }
+        .header-content .subtitle, .section-label { display: none; }
+        .controls-wrapper { flex-wrap: nowrap; gap: 12px; } .control-group label, .quiz-toggle, .btn-primary, .btn-leaderboard { white-space: nowrap; }
+        .score-card { padding: 4px 16px; } .score-label { margin: 0; } .score-value { font-size: 19px; }
+        .note-text-display { font-size: 17px; padding: 9px; border-radius: 16px; }
+        .section-header { margin: 0; padding: 0; }
+
+        #staff-module { grid-column: 1; grid-row: 3; min-width: 0; }
+        #tab-module { grid-column: 2; grid-row: 3; min-width: 0; position: relative; }
+        .staff-container, body.note-mode .staff-container { height: var(--score); padding: 68px 32px 0 58px; }
+        #tab-wrapper { padding: 0; max-height: none; transition: none; }
+        .tab-container { height: calc(var(--score) - 2px); justify-content: flex-start; padding: 58px 32px 0 46px; }
+        #btn-toggle-tab { position: absolute; top: 9px; right: 12px; z-index: 11; font-size: 12px; padding: 5px 11px; }
+        /* 타브 악보를 숨기면 오선 악보가 두 칸을 모두 쓴다 */
+        body.tab-hidden #staff-module { grid-column: 1 / -1; }
+        body.tab-hidden #tab-module { pointer-events: none; } body.tab-hidden #btn-toggle-tab { pointer-events: auto; }
+
+        #board-module { grid-row: 4; min-width: 0; }
+        .guitar-area-wrapper, body.note-mode .guitar-area-wrapper { padding: 6px 14px 28px; overflow: hidden; }
+        .guitar-area { min-width: 0; }
+        .open-string-label { margin-bottom: 4px; font-size: 13px; }
+        .open-note { min-height: 0; } .open-note span { height: min(31px, 100%); }
+        .tab-chord-name { top: -43px; }
+
+        /* 음이름 맞히기: 단추를 오선 악보 옆에 둔다 */
+        .note-pad { grid-column: 2; grid-row: 3; align-content: center; height: var(--score); }
+        .note-pad button, .note-pad button.acc { height: 88px; }
+        .note-pad button.acc { font-size: 14px; padding: 0 2px; }
+    }
+    @media (orientation: landscape) and (min-width: 900px) and (max-width: 1140px) and (min-height: 480px) {
+        .header-content, .control-group label { display: none; }
+    }
+    /* 높이가 낮은 화면에서는 악보를 조금 줄인다 */
+    @media (orientation: landscape) and (min-width: 900px) and (min-height: 480px) and (max-height: 640px) {
+        :root { --neck: clamp(150px, calc(100vh - 390px), 330px); }
+        #staff-module, #tab-module, .note-pad { zoom: .8; }
+    }
 </style>
 </head>
 <body>
@@ -333,7 +381,7 @@
 
     <div class="note-text-display glass-panel" id="note-text">옵션을 선택하고 시작 버튼을 누르세요!</div>
 
-    <div>
+    <div id="staff-module">
         <div class="section-header">
             <span class="section-label">오선 악보</span>
         </div>
@@ -370,7 +418,7 @@
         </div>
     </div>
 
-    <div>
+    <div id="board-module">
         <div class="section-header">
             <span class="section-label">프렛보드</span>
         </div>
@@ -390,8 +438,9 @@
                 </div>
             </div>
         </div>
-        <div class="note-pad" id="note-pad"></div>
     </div>
+
+    <div class="note-pad" id="note-pad"></div>
 
 </div>
 
@@ -439,27 +488,29 @@
         if(!audioCtx) return;
         const freq = 440 * Math.pow(2, (midi - 69) / 12);
         const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const gain = audioCtx.createGain(), damp = audioCtx.createGain();
+        if (!isMelodyMode) dampRinging(audioCtx.currentTime);   // 코드 문제에서는 방금 누른 음 하나만 들리게 앞의 음을 멈춘다
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
         gain.gain.setValueAtTime(1.5, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 2.0);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(damp); damp.connect(audioCtx.destination);
         osc.start();
         osc.stop(audioCtx.currentTime + 2.0);
-        ringing.push(gain);
+        ringing.push(damp);
         if (ringing.length > 8) ringing.shift();
     }
 
     // 코드를 맞혔을 때: 개방현까지 코드의 모든 음을 한꺼번에 울린다
-    const ringing = [];   // 방금 하나씩 누른 음들. 코드가 울리기 전에 잦아들게 한다
+    const ringing = [];   // 하나씩 누른 음들의 '손으로 줄을 막는' 음량 조절 (줄어드는 소리 자체는 건드리지 않아야 음이 다시 커지지 않는다)
+    function dampRinging(at) { for (const g of ringing.splice(0)) g.gain.setTargetAtTime(0, at, 0.02); }
     let chordOut = null;
     function playChordSound(midis, wait = 0.15) {   // wait: 코드가 울리기까지 기다리는 시간(초)
         initAudio();
         if (!audioCtx || !midis.length) return;
         const now = audioCtx.currentTime, t0 = now + wait;
-        for (const g of ringing.splice(0)) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, Math.max(now, t0 - 0.25), 0.05); }
+        dampRinging(Math.max(now, t0 - 0.12));
         if (!chordOut) { chordOut = audioCtx.createDynamicsCompressor(); chordOut.connect(audioCtx.destination); }   // 여러 음이 겹쳐도 소리가 깨지지 않게
         [...midis].sort((a, b) => a - b).forEach((midi, i) => {
             const t = t0 + i * 0.012;   // 기타를 한 번에 훑어 내리는 정도의 아주 짧은 차이
@@ -714,6 +765,7 @@
     document.getElementById('btn-toggle-tab').addEventListener('click', (e) => {
         initAudio(); 
         isTabHidden = !isTabHidden;
+        document.body.classList.toggle('tab-hidden', isTabHidden);
         if (isTabHidden) {
             tabWrapperEl.classList.add('hidden');
             e.target.textContent = '타브 악보 보이기';
