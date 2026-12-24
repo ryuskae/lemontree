@@ -553,13 +553,11 @@
     // 옮겨 잡는 코드 폼: 6번 줄 근음(E 폼)과 5번 줄 근음(A 폼). 숫자는 근음 프렛에서 몇 칸 떨어졌는지
     const E_FORM = {
         '': [0,2,2,1,0,0], 'm': [0,2,2,0,0,0], '7': [0,2,0,1,0,0], 'm7': [0,2,0,0,0,0],
-        'sus4': [0,2,2,2,0,0], '7sus4': [0,2,0,2,0,0], 'maj7': [0,null,1,1,0,null],
-        'dim7': [0,null,-1,0,-1,null], 'm7(♭5)': [0,null,0,0,-1,null],
+        'maj7': [0,null,1,1,0,null], 'm7(♭5)': [0,null,0,0,-1,null],
     };
     const A_FORM = {
         '': [null,0,2,2,2,0], 'm': [null,0,2,2,1,0], '7': [null,0,2,0,2,0], 'm7': [null,0,2,0,1,0],
-        'maj7': [null,0,2,1,2,0], 'sus2': [null,0,2,2,0,0], 'sus4': [null,0,2,2,3,0], '7sus4': [null,0,2,0,3,0],
-        '6': [null,0,2,2,2,2], 'dim': [null,0,1,2,1,null], 'dim7': [null,0,1,-1,1,null],
+        'maj7': [null,0,2,1,2,0], 'dim': [null,0,1,2,1,null], 'dim7': [null,0,1,-1,1,null],
         'm7(♭5)': [null,0,1,0,1,null], 'aug': [null,0,-1,-2,-2,null],
     };
     function movable(forms, rootString, qualities) {
@@ -575,19 +573,30 @@
         }
         return out;
     }
+    // 응용 코드라도 바레로 잡는 폼이면 바레 코드에 넣는다 (Bsus4, B♭7sus4, A6 …)
+    const E_BARRE = { ...E_FORM, 'maj7': [0,2,1,1,0,0], 'sus4': [0,2,2,2,0,0], '7sus4': [0,2,0,2,0,0] };
+    const A_BARRE = { ...A_FORM, 'sus2': [null,0,2,2,0,0], 'sus4': [null,0,2,2,3,0], '7sus4': [null,0,2,0,3,0], '6': [null,0,2,2,2,2] };
     const BARRE_CHORDS = [
-        ...movable(E_FORM, 6, ['', 'm', '7', 'm7']),
-        ...movable(A_FORM, 5, ['', 'm', '7', 'm7']),
+        ...movable(E_BARRE, 6, ['', 'm', '7', 'm7', 'maj7', 'sus4', '7sus4']),
+        ...movable(A_BARRE, 5, ['', 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', '7sus4', '6']),
+        shape('A', '6', [null,0,2,2,2,2]),
     ].filter(c => !BASIC_NAMES.has(c.name));
+    // 응용 코드: 바레로 잡는 폼은 넣지 않는다 (바레 폼은 모두 바레 코드에 있다)
     const APPLIED_CHORDS = [
-        shape('A', 'sus2', [null,0,2,2,0,0]), shape('A', 'sus4', [null,0,2,2,3,0]), shape('A', '7sus4', [null,0,2,0,3,0]),
-        shape('D', 'sus2', [null,null,0,2,3,0]), shape('D', 'sus4', [null,null,0,2,3,3]),
-        shape('E', 'sus4', [0,2,2,2,0,0]), shape('E', '7sus4', [0,2,0,2,0,0]),
-        shape('C', 'maj7', [null,3,2,0,0,0]), shape('F', 'maj7', [null,null,3,2,1,0]), shape('A', 'maj7', [null,0,2,1,2,0]),
-        shape('D', 'maj7', [null,null,0,2,2,2]), shape('G', 'maj7', [3,2,0,0,0,2]), shape('E', 'maj7', [0,2,1,1,0,0]),
-        shape('C', 'add9', [null,3,2,0,3,0]), shape('C', 'aug', [null,3,2,1,1,0]),
-        ...movable(E_FORM, 6, ['sus4', '7sus4', 'maj7', 'dim7', 'm7(♭5)']),
-        ...movable(A_FORM, 5, ['maj7', 'sus2', 'sus4', '7sus4', '6', 'dim', 'dim7', 'm7(♭5)', 'aug']),
+        shape('A', 'sus2', [null,0,2,2,0,0]), shape('D', 'sus2', [null,null,0,2,3,0]), shape('C', 'sus2', [null,3,0,0,1,3]),
+        shape('E', 'sus2', [0,2,4,4,0,0]), shape('G', 'sus2', [3,0,0,0,3,3]),
+        shape('A', 'sus4', [null,0,2,2,3,0]), shape('D', 'sus4', [null,null,0,2,3,3]), shape('E', 'sus4', [0,2,2,2,0,0]), shape('G', 'sus4', [3,3,0,0,1,3]),
+        shape('A', '7sus4', [null,0,2,0,3,0]), shape('E', '7sus4', [0,2,0,2,0,0]), shape('D', '7sus4', [null,null,0,2,1,3]), shape('G', '7sus4', [3,3,0,0,1,1]),
+        shape('A', 'maj7', [null,0,2,1,2,0]), shape('D', 'maj7', [null,null,0,2,2,2]), shape('E', 'maj7', [0,2,1,1,0,0]),
+        shape('G', 'maj7', [3,2,0,0,0,2]), shape('C', 'maj7', [null,3,2,0,0,0]), shape('F', 'maj7', [null,null,3,2,1,0]),
+        shape('C', 'add9', [null,3,2,0,3,0]), shape('G', 'add9', [3,null,0,2,0,3]), shape('E', 'add9', [0,2,2,1,0,2]),
+        shape('A', 'add9', [null,0,2,4,2,0]), shape('F', 'add9', [null,null,3,2,1,3]),
+        shape('G', '6', [3,2,0,0,0,0]), shape('D', '6', [null,null,0,2,0,2]), shape('C', '6', [null,3,2,2,1,0]),
+        shape('E', '6', [0,2,2,1,2,0]),
+        shape('D', 'dim7', [null,null,0,1,0,1]), shape('C', 'aug', [null,3,2,1,1,0]),
+        // 손가락 네 개로 잡아 옮기는 폼 (바레 없음)
+        ...movable(E_FORM, 6, ['maj7', 'm7(♭5)']),
+        ...movable(A_FORM, 5, ['dim', 'dim7', 'm7(♭5)', 'aug']),
     ];
     // 파워 코드: 6·5·4번 줄의 근음 위에 바로 윗줄 2프렛 높은 완전5도를 쌓는다 (E5, A5, D5는 개방현 근음)
     const POWER_CHORDS = [];
@@ -628,28 +637,42 @@
     const NOTE_SPOTS = [];
     for (let st = 1; st <= 6; st++) for (let f = 1; f <= TOTAL_FRETS; f++) NOTE_SPOTS.push({ s: st, f, key: `n:${st}-${f}` });
 
-    // === 학생 실력에 맞춘 출제 ===
-    // 문제마다 { 연속으로 맞힌 횟수, 푼 횟수, 마지막으로 푼 순번 }을 적어 두고, 네 묶음으로 나눠서 고른다.
-    //   weak 마지막에 틀린 문제 · fresh 아직 안 풀어 본 문제 · learning 한 번 맞힌 문제 · known 두 번 넘게 이어서 맞힌 문제
-    // 틀린 문제와 새 문제가 자주 나오고, 잘 맞히는 문제는 드물게 나온다. 방금 낸 문제는 바로 다시 내지 않는다.
-    const GROUP_WEIGHT = { weak: 45, fresh: 35, learning: 14, known: 6 };
+    // === 멜로디: 쓰는 프렛의 범위와 음의 개수로 단계를 나눈다 (멜로디 자체는 매번 새로 만든다) ===
+    const MELODY_LEVELS = [];
+    for (const cap of [3, 7, 13]) for (let n = 2; n <= 8; n++) MELODY_LEVELS.push({ cap, n, key: `m:${cap}-${n}`, diff: cap + n * 0.6 });
+
+    // === 출제: 난이도 + 실력 + 망각 곡선 ===
+    // 문제마다 [이어서 맞힌 횟수, 푼 횟수, 마지막으로 푼 순번, 마지막으로 푼 시각(분), 기억 단계]를 적어 두고 다섯 묶음에서 고른다.
+    //   weak 마지막에 틀린 문제 · due 맞혔지만 잊을 때가 된 문제 · fresh 아직 안 풀어 본 문제(쉬운 것부터)
+    //   learning 한 번 맞힌 문제 · known 이어서 맞힌 문제
+    // 방금 낸 문제는 바로 다시 내지 않는다.
+    const GROUP_WEIGHT = { weak: 45, due: 40, fresh: 35, learning: 14, known: 6 };
+    // 망각 곡선: 기억 단계가 오를수록 다시 물어보는 간격이 길어진다 (1일 → 3일 → 7일 → 14일 → 30일)
+    const REVIEW_DAYS = [0, 1, 3, 7, 14, 30];
     const SKILL_KEY = 'tm-skill';
+    const nowMin = () => Math.floor(Date.now() / 60000);
     let skill = {}, skillClock = 0;
     if (!host) { try { loadSkill(localStorage.getItem(SKILL_KEY)); } catch (e) {} }
     function loadSkill(json) {
         let saved = {};
         try { saved = JSON.parse(json || '{}') || {}; } catch (e) {}
+        // 시각을 적지 않던 때의 기록은 지금 푼 것으로 본다
+        for (const v of Object.values(saved)) if (v.length < 5) { v[3] = nowMin(); v[4] = v[0] ? 1 : 0; }
         skill = { ...saved, ...skill };   // 기록이 도착하기 전에 푼 문제가 있으면 그쪽이 최신이다
         skillClock = Math.max(skillClock, ...Object.values(skill).map(v => v[2] || 0), 0);
     }
+    // 마지막으로 푼 뒤 지난 시간이 다시 볼 간격의 몇 배인지. 1이 넘으면 잊을 때가 된 것
+    const overdue = (v) => (nowMin() - v[3]) / (REVIEW_DAYS[v[4]] * 1440);
     function record(key, ok) {
-        const v = skill[key] || [0, 0, 0];
-        skill[key] = [ok ? Math.min(9, v[0] + 1) : 0, v[1] + 1, ++skillClock];
+        const v = skill[key] || [0, 0, 0, 0, 0];
+        // 하루에 여러 번 이어서 맞힌 것은 한 번으로 친다. 간격의 절반이 지난 뒤에 맞혀야 기억 단계가 오른다
+        const stage = !ok ? 0 : v[4] === 0 ? 1 : overdue(v) >= 0.5 ? Math.min(REVIEW_DAYS.length - 1, v[4] + 1) : v[4];
+        skill[key] = [ok ? Math.min(9, v[0] + 1) : 0, v[1] + 1, ++skillClock, nowMin(), stage];
         const json = JSON.stringify(skill);
         if (host) send({ action: 'skill', data: json });
         else { try { localStorage.setItem(SKILL_KEY, json); } catch (e) {} }
     }
-    const groupOf = (key) => { const v = skill[key]; return !v ? 'fresh' : v[0] === 0 ? 'weak' : v[0] === 1 ? 'learning' : 'known'; };
+    const groupOf = (key) => { const v = skill[key]; return !v ? 'fresh' : v[0] === 0 ? 'weak' : overdue(v) >= 1 ? 'due' : v[0] === 1 ? 'learning' : 'known'; };
     function weighted(list, weightOf) {
         let r = Math.random() * list.reduce((a, x) => a + weightOf(x), 0);
         for (const x of list) { r -= weightOf(x); if (r <= 0) return x; }
@@ -664,22 +687,25 @@
         if (!pool.length) pool = items;
         const groups = {};
         for (const x of pool) (groups[groupOf(x.key)] ||= []).push(x);
-        // 틀린 문제가 한두 개뿐이면 그것만 계속 나오지 않게 비중을 줄인다
-        const g = weighted(Object.keys(groups), k => GROUP_WEIGHT[k] * (k === 'weak' ? Math.min(1, groups[k].length / 3) : 1));
-        // 새 문제는 쉬운 자리부터, 풀어 본 문제는 오래전에 푼 것부터 더 자주
-        const item = weighted(groups[g], x => g === 'fresh' ? x.ease || 1 : 1 + Math.min(20, skillClock - skill[x.key][2]));
+        // 새 문제는 난이도 순서대로 내되, 순서가 뻔하지 않게 가장 쉬운 셋 가운데 하나를 고른다
+        if (groups.fresh) groups.fresh = groups.fresh.sort((a, b) => a.diff - b.diff).slice(0, 3);
+        // 틀린 문제나 잊을 때가 된 문제가 한두 개뿐이면 그것만 계속 나오지 않게 비중을 줄인다
+        const g = weighted(Object.keys(groups), k => GROUP_WEIGHT[k] * (k === 'weak' || k === 'due' ? Math.min(1, groups[k].length / 3) : 1));
+        const item = weighted(groups[g], x => g === 'fresh' ? [6, 3, 1][groups.fresh.indexOf(x)]
+            : g === 'due' ? Math.min(6, overdue(skill[x.key]))              // 오래 지난 것일수록 자주
+            : 1 + Math.min(20, skillClock - skill[x.key][2]));
         recent.push({ key: item.key, same: sameAs(item) });
         if (recent.length > 4) recent.shift();
         return item;
     }
-    for (const x of NOTE_SPOTS) {
-        const natural = !noteNames[(stringBaseMidi[x.s] + x.f) % 12].includes('#');
-        x.ease = (natural ? 3 : 1) * (x.f <= 5 ? 3 : x.f <= 9 ? 1.5 : 1);
-    }
+    // 난이도: 높은 프렛일수록 어렵고, 같은 자리라면 누르는 음이 많거나 덜 쓰는 코드일수록 어렵다
+    for (const x of NOTE_SPOTS) x.diff = x.f + (noteNames[(stringBaseMidi[x.s] + x.f) % 12].includes('#') ? 2.5 : 0) + Math.random() * 0.5;
     for (const [k, set] of Object.entries(CHORD_SETS)) for (const c of set.chords) {
         c.key = `${k}:` + [6, 5, 4, 3, 2, 1].map(st => c.notes.find(n => n.s === st)?.f ?? 'x').join('-');
-        const top = Math.max(...c.notes.map(n => n.f));
-        c.ease = top <= 5 ? 2.5 : top <= 9 ? 1.5 : 1;
+        const pressed = c.notes.filter(n => n.f > 0);
+        const rank = Math.max(0, ['', 'm', '7', 'm7', 'maj7', 'sus4', 'sus2', '7sus4', 'add9', '6', 'dim', 'm7(♭5)', 'dim7', 'aug'].indexOf(c.q));
+        // 바레 코드의 sus·6 코드는 네 프렛 위의 기본 바레 코드만큼 어렵다고 본다
+        c.diff = Math.max(...pressed.map(n => n.f)) + pressed.length * 0.5 + rank * (k === 'applied' ? 0.25 : 0.1) + (k === 'barre' && rank > 4 ? 4 : 0);
     }
 
     const C_MAJOR_SCALE_PITCHES = [40,41,43,45,47,48,50,52,53,55,57,59,60,62,64,65,67,69,71,72,74,76,77];
@@ -856,9 +882,14 @@
         if (modeValue === 'note') { startNoteProblem(range); return; }
 
         if (isMelodyMode) {
+            // 고른 프렛 범위에서 의미가 있는 단계만 남긴다
+            const caps = [3, 7, 13].filter((c, i, a) => c > range[0] + 1 && !(i > 0 && a[i - 1] >= range[1]));
+            const level = pickAdaptive(MELODY_LEVELS.filter(m => caps.includes(m.cap)), m => m.key);
+            currentKey = level.key;
+            const top = Math.min(level.cap, range[1]);
+            const noteCount = level.n;
             do {
             targets = [];
-            const noteCount = Math.floor(Math.random() * 7) + 2; 
             for (let i = 0; i < noteCount; i++) {
                 let randMidi;
                 let bestPos = null;
@@ -868,13 +899,7 @@
                     randMidi = C_MAJOR_SCALE_PITCHES[Math.floor(Math.random() * C_MAJOR_SCALE_PITCHES.length)];
                     for (let s = 1; s <= 6; s++) {
                         let f = randMidi - stringBaseMidi[s];
-                        if (f >= range[0] && f <= range[1]) { bestPos = { s, f }; break; }
-                    }
-                    if(range[0] === 0 && !bestPos) { 
-                         for (let s = 1; s <= 6; s++) {
-                            let f = randMidi - stringBaseMidi[s];
-                            if (f >= 0 && f <= 5) { bestPos = { s, f }; break; }
-                        }
+                        if (f >= range[0] && f <= top) { bestPos = { s, f }; break; }
                     }
                 }
                 if (!bestPos) bestPos = {s: 1, f: 0}; 
@@ -1157,14 +1182,14 @@
 
     // ---------- 코드명 맞히기 ----------
     // 칸 수가 힌트가 되지 않도록 어떤 코드든 늘 같은 칸을 보여 준다: 근음 글자 / 임시표 / 코드 종류
-    // (표기가 없는 코드는 '없음'·'메이저'를 직접 고른다. 파워 코드는 종류가 모두 같으니 앞의 두 칸만 묻는다)
+    // (A, B♭처럼 뒤에 붙는 표기가 없는 코드는 '없음'을 직접 고른다. 학생들이 모르는 '메이저'라는 말은 쓰지 않는다. 파워 코드는 종류가 모두 같으니 앞의 두 칸만 묻는다)
     const NONE = '-';
     const QUALITY_CHOICES = {
         basic:   [NONE, 'm', '7'],
-        barre:   [NONE, 'm', '7', 'm7'],
-        applied: ['sus2', 'sus4', '7sus4', 'maj7', '6', 'add9', 'dim', 'dim7', 'm7(♭5)', 'aug'],
+        barre:   [NONE, 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', '7sus4', '6'],
+        applied: ['maj7', 'sus2', 'sus4', '7sus4', '6', 'add9', 'dim', 'dim7', 'm7(♭5)', 'aug'],
     };
-    const QUALITY_LABEL = { [NONE]: '메이저', 'm': 'm (마이너)', 'maj7': 'maj7 (M7)' };
+    const QUALITY_LABEL = { [NONE]: '없음', 'm': 'm (마이너)', 'maj7': 'maj7 (M7)' };
     const nameModalEl = document.getElementById('name-modal');
     const nameQuizEl = document.getElementById('name-quiz');
     const quizMsgEl = document.getElementById('quiz-msg');
