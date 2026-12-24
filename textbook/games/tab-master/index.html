@@ -240,16 +240,17 @@
     .press-dot { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--red); color: #fff;
         display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; letter-spacing: -0.03em;
         z-index: 20; pointer-events: none; box-shadow: 0 0 0 2px #fff; }
-    /* 줄 옆에 늘 보이는 개방현 음이름. 코드를 다 짚었을 때 근음이 개방현이면 빨간 원이 된다 */
+    /* 줄 옆에 늘 보이는 개방현 음이름. 코드를 다 짚었을 때 근음이 개방현이면 글자가 빨갛고 커진다
+       (빨간 원은 '누르는 자리'라는 뜻이므로 개방현에는 쓰지 않는다) */
     .open-strings { width: 46px; height: 234px; flex-shrink: 0; display: flex; flex-direction: column; padding: 3px 0; background: #c99a63;
         border-top: 2px solid #b48554; border-bottom: 2px solid #b48554; z-index: 3; }
     .open-note { flex: 1; display: flex; align-items: center; justify-content: center; }
     .open-note span { width: 31px; height: 31px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-        font-size: 16px; font-weight: 800; color: #2a1a10; transition: background .15s; }
+        font-size: 16px; font-weight: 800; color: #2a1a10; transition: background .15s, font-size .15s, color .15s; }
     .open-note.play { cursor: pointer; }
     .open-note.play span { background: rgba(255,255,255,.45); }
     .open-note.hit span { background: var(--yellow); }
-    .open-note.root span { background: var(--red); color: #fff; box-shadow: 0 0 0 2px #fff; }
+    .open-note.root span { color: #c00d26; font-size: 28px; font-weight: 900; }
     .open-note.answer span { box-shadow: 0 0 0 3px var(--red); }
     .headstock { border-radius: 12px 0 0 12px; border-right: 0; }
     /* 음이름 맞히기 */
@@ -1097,7 +1098,7 @@
         if (target === lowestRootTarget()) dot.textContent = target.info.noteName;
         cell.appendChild(dot);
     }
-    // 코드를 다 짚었을 때, 근음이 개방현이면 줄 옆의 그 음이름을 빨간 원으로 바꾼다
+    // 코드를 다 짚었을 때, 근음이 개방현이면 줄 옆의 그 음이름을 빨갛고 크게 바꾼다
     function markOpenRoot() {
         const t = lowestRootTarget();
         if (t && t.open) openNoteEl(t.string).classList.add('root');
