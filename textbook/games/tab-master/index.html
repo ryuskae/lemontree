@@ -1156,22 +1156,25 @@
     }
 
     // ---------- 코드명 맞히기 ----------
-    // 정답 코드명에 들어 있는 칸만 보여 준다: 근음 글자 / (있으면) 샵·플랫 / (있으면) 코드 종류
+    // 칸 수가 힌트가 되지 않도록 어떤 코드든 늘 같은 칸을 보여 준다: 근음 글자 / 임시표 / 코드 종류
+    // (표기가 없는 코드는 '없음'·'메이저'를 직접 고른다. 파워 코드는 종류가 모두 같으니 앞의 두 칸만 묻는다)
+    const NONE = '-';
     const QUALITY_CHOICES = {
-        basic:   ['m', '7'],
-        barre:   ['m', '7', 'm7'],
+        basic:   [NONE, 'm', '7'],
+        barre:   [NONE, 'm', '7', 'm7'],
         applied: ['sus2', 'sus4', '7sus4', 'maj7', '6', 'add9', 'dim', 'dim7', 'm7(♭5)', 'aug'],
     };
-    const QUALITY_LABEL = { 'm': 'm (마이너)', 'maj7': 'maj7 (M7)' };
+    const QUALITY_LABEL = { [NONE]: '메이저', 'm': 'm (마이너)', 'maj7': 'maj7 (M7)' };
     const nameModalEl = document.getElementById('name-modal');
     const nameQuizEl = document.getElementById('name-quiz');
     const quizMsgEl = document.getElementById('quiz-msg');
     const quizOkEl = document.getElementById('btn-quiz-ok');
     let quizSelects = null;
 
-    function makeSelect(options) {
+    function makeSelect(title, options) {
         const sel = document.createElement('select');
-        sel.innerHTML = '<option value="">선택</option>' + options.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
+        sel.setAttribute('aria-label', title);
+        sel.innerHTML = `<option value="">${title}</option>` + options.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
         nameQuizEl.appendChild(sel);
         return sel;
     }
@@ -1179,12 +1182,11 @@
         const c = currentChord;
         nameQuizEl.innerHTML = '';
         quizMsgEl.textContent = ''; quizMsgEl.style.color = '';
-        quizSelects = { letter: makeSelect(LETTERS.map(l => [l, l])) };
-        if (c.root.length > 1) quizSelects.acc = makeSelect([['#', '# (샵)'], ['♭', '♭ (플랫)']]);
-        if (c.q && currentChordSetKey !== 'power') {
-            const choices = [...new Set([...(QUALITY_CHOICES[currentChordSetKey] || []), c.q])];
-            quizSelects.q = makeSelect(choices.map(q => [q, QUALITY_LABEL[q] || q]));
-        }
+        quizSelects = {
+            letter: makeSelect('알파벳', LETTERS.map(l => [l, l])),
+            acc: makeSelect('임시표', [[NONE, '없음'], ['#', '# (샵)'], ['♭', '♭ (플랫)']]),
+        };
+        if (currentChordSetKey !== 'power') quizSelects.q = makeSelect('종류', QUALITY_CHOICES[currentChordSetKey].map(q => [q, QUALITY_LABEL[q] || q]));
         quizOkEl.textContent = '확인';
         quizOkEl.onclick = checkNameQuiz;
         nameModalEl.style.display = 'flex';
@@ -1194,8 +1196,8 @@
         const sel = quizSelects;
         if (Object.values(sel).some(x => !x.value)) { quizMsgEl.textContent = '모든 칸을 골라 주세요.'; quizMsgEl.style.color = 'var(--red)'; return; }
         // 같은 소리면 맞게 본다 (예: F#m과 G♭m)
-        const pc = (LETTER_PC[sel.letter.value] + (sel.acc ? (sel.acc.value === '#' ? 1 : -1) : 0) + 12) % 12;
-        const qOk = sel.q ? sel.q.value === c.q : (c.q === '' || currentChordSetKey === 'power');
+        const pc = (LETTER_PC[sel.letter.value] + ({ '#': 1, '♭': -1 }[sel.acc.value] || 0) + 12) % 12;
+        const qOk = !sel.q || sel.q.value === (c.q || NONE);
         const ok = pc === chordRootPc(c) && qOk;
         Object.values(sel).forEach(x => x.disabled = true);
         record(currentKey, ok);
