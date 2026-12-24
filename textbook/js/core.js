@@ -328,7 +328,7 @@ export function autoPatch(s) {
 // ---------------- 게임 ----------------
 // scores가 true인 게임만 점수를 저장하고 랭킹을 보여 준다
 export const GAMES = [
-  { id: 'note-hop', title: '음표 홉', desc: '공을 음표에 착지시키며 음표 길이를 익히는 리듬 게임', src: '../note-hop/index.html', scores: true },
+  { id: 'rhythm-master', title: 'Rhythm Master Pro', desc: '보기를 듣고 악보와 같은 리듬을 찾는 게임', src: 'games/rhythm-master/index.html', scores: true },
   { id: 'tab-master', title: 'Tab Master Pro', desc: '악보와 타브를 보고 프렛보드에서 음을 짚는 게임', src: 'games/tab-master/index.html', scores: true },
 ];
 // 도구: 게임과 같은 화면(iframe)에서 열되 점수는 없다. 튜너는 마이크를 쓴다

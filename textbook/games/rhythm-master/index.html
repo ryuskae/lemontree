@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Rhythm Master Pro - LemonTree Guitar</title>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css">
+<style>
+    :root {
+        --bg: #f4f4f1; --surface: #ffffff; --ink: #141414; --ink-2: #3b3b38; --muted: #6f6f69;
+        --line: #e6e6e0; --line-2: #d9d9d2; --yellow: #ffd43b; --yellow-strong: #fcc419; --yellow-soft: #fff5cc;
+        --red: #ef4458; --red-soft: #fdecee; --good: #1f7a4d; --good-soft: #e6f4ec;
+        --font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; height: 100dvh; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; overflow-x: hidden; overflow-y: auto;
+        background: var(--bg); color: var(--ink); font-family: var(--font); letter-spacing: -0.01em; -webkit-user-select: none; user-select: none; }
+    body > * { width: 100%; max-width: 1200px; margin-left: auto; margin-right: auto; }
+    button, select { font-family: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; }
+
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 12px 20px; }
+    h1 { margin: 0; font-size: 21px; font-weight: 800; }
+    .sub { margin: 2px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .controls, .score { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .seg { display: flex; background: var(--bg); border-radius: 14px; padding: 4px; }
+    .seg button { border: 0; background: transparent; min-height: 40px; padding: 0 16px; border-radius: 11px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+    .seg button.on { background: var(--yellow); color: var(--ink); }
+    select { min-height: 44px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 0 12px; font-size: 14px; font-weight: 700; }
+    .points { background: var(--yellow-soft); border-radius: 14px; padding: 6px 18px; text-align: center; }
+    .points span { display: block; font-size: 11px; font-weight: 700; color: var(--ink-2); }
+    .points b { font-size: 21px; }
+    .btn { min-height: 44px; border: 1px solid var(--line-2); background: var(--surface); border-radius: 12px; padding: 0 16px; font-size: 15px; font-weight: 700; }
+
+    .message { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px 16px; font-size: 18px; font-weight: 800; text-align: center; }
+    .message.good { color: var(--good); } .message.bad { color: var(--red); }
+    .next { flex-shrink: 0; min-height: 44px; white-space: nowrap; border: 0; background: var(--yellow); border-radius: 14px; padding: 0 22px; font-size: 16px; font-weight: 800; color: var(--ink); }
+
+    .question { flex: 0 0 24vh; min-height: 120px; display: flex; padding: 8px 14px; }
+    .sheet { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+    .sheet svg { width: 100%; height: 100%; display: block; }
+
+    .options { flex: 1 0 auto; display: flex; flex-direction: column; gap: 9px; }
+    .opt { flex: 1 1 0; min-height: 60px; max-height: 104px; display: flex; align-items: center; gap: 14px; padding: 4px 16px; border-width: 2px; }
+    .opt .num { width: 22px; font-size: 20px; font-weight: 800; text-align: center; color: var(--muted); }
+    .play { min-width: 118px; min-height: 48px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 800; }
+    .play.on { background: var(--yellow); color: var(--ink); }
+    .opt .sheet { position: relative; align-self: stretch; }
+    .opt .sheet svg { position: absolute; inset: 0; }   /* 악보가 그려져도 칸 높이가 바뀌지 않게 */
+    .choose { min-width: 104px; min-height: 48px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); font-size: 16px; font-weight: 800; }
+    .choose:hover { background: var(--yellow-soft); }
+    .tag { min-width: 104px; text-align: center; font-size: 16px; font-weight: 800; }
+    .opt.right { border-color: var(--good); background: var(--good-soft); } .opt.right .tag { color: var(--good); }
+    .opt.wrong { border-color: var(--red); background: var(--red-soft); } .opt.wrong .tag { color: var(--red); }
+
+    .modal { position: fixed; inset: 0; max-width: none; display: none; align-items: center; justify-content: center; background: rgba(20,20,20,.35); }
+    .modal.show { display: flex; }
+    .modal .card { width: 90%; max-width: 450px; max-height: 80vh; padding: 22px; display: flex; flex-direction: column; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head h2 { margin: 0; font-size: 20px; }
+    .rows { overflow-y: auto; }
+    .row { display: flex; padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 15px; }
+    .row span:nth-child(1) { width: 44px; text-align: center; } .row span:nth-child(2) { flex: 1; text-align: center; } .row span:nth-child(3) { width: 80px; text-align: right; }
+    .row.head { color: var(--muted); font-size: 13px; font-weight: 700; }
+    .row.me { background: var(--yellow-soft); border-radius: 10px; font-weight: 800; }
+    .empty { text-align: center; padding: 20px; color: var(--muted); }
+
+    @media (max-width: 720px) {
+        body { padding: 10px; gap: 8px; }
+        header { padding: 10px; } header > div:first-child { display: none; } .message { font-size: 15px; }
+        .points { padding: 3px 14px; display: flex; gap: 8px; align-items: center; } .points b { font-size: 17px; }
+        .seg button { padding: 0 11px; } .question { flex-basis: 18vh; min-height: 96px; }
+        .opt { gap: 8px; padding: 4px 10px; } .play, .choose, .tag { min-width: 78px; font-size: 14px; } .play { padding: 0 8px; }
+    }
+    @media (prefers-reduced-motion: no-preference) { .opt, .play { transition: background .15s, border-color .15s; } }
+</style>
+</head>
+<body>
+
+<header class="card">
+    <div><h1>Rhythm Master Pro</h1><p class="sub">LemonTree Guitar Academy</p></div>
+    <div class="controls">
+        <div class="seg" id="levels">
+            <button data-level="4">4비트</button><button data-level="8">8비트</button><button data-level="16">16비트</button>
+        </div>
+        <select id="bpm" aria-label="빠르기">
+            <option value="60">아주 느리게 (60)</option><option value="72">느리게 (72)</option><option value="84">보통 (84)</option><option value="100">빠르게 (100)</option><option value="120">아주 빠르게 (120)</option>
+        </select>
+        <button class="btn" id="skip">다른 문제</button>
+    </div>
+    <div class="score">
+        <div class="points"><span>누적 점수</span><b id="score">0</b></div>
+        <button class="btn" id="open-board">랭킹</button>
+    </div>
+</header>
+
+<div class="card message" id="message">문제를 준비하고 있어요.</div>
+<div class="card question"><div class="sheet" id="question"></div></div>
+<div class="options" id="options"></div>
+
+<div class="modal" id="board">
+    <div class="card">
+        <div class="modal-head"><h2>랭킹</h2><button class="btn" id="close-board">닫기</button></div>
+        <div class="row head"><span>순위</span><span>이름</span><span>점수</span></div>
+        <div class="rows" id="rows"></div>
+    </div>
+</div>
+
+<script src="../../vendor/osmd/opensheetmusicdisplay.min.js"></script>
+<script type="module">
+    import { createAdaptive } from '../adaptive.js';
+    import { ITEMS, makeProblem, toXml, toSounds } from './rhythm.js';
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const saved = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const POINTS = { 4: 20, 8: 40, 16: 60 };
+
+    // ---------- 전자 교재 연동 ----------
+    // 전자 교재 안(iframe)에서 열리면 점수·랭킹·실력 기록을 전자 교재가 로그인한 학생 계정으로 처리한다.
+    // 전자 교재 밖에서 열면 점수는 이 화면에서만 쌓인다.
+    const host = window.parent !== window ? window.parent : null;
+    const send = (msg) => host.postMessage({ type: 'lt-game', game: 'rhythm-master', ...msg }, location.origin);
+    const adaptive = createAdaptive({ send: host ? send : null, storageKey: 'rm-skill' });
+    let score = 0, linked = false, begun = false;
+    const setScore = (n) => { score = Number(n) || 0; $('score').textContent = score; };
+    window.addEventListener('message', (e) => {
+        if (e.source !== host || e.origin !== location.origin || e.data?.type !== 'lt-game') return;
+        const m = e.data;
+        if (m.action === 'init') { linked = true; setScore(m.score); adaptive.load(m.skill); begin(); }
+        else if (m.action === 'score') setScore(m.score);
+        else if (m.action === 'leaderboard') showRows(m);
+    });
+    function showRows({ rows, error }) {
+        $('rows').innerHTML = error ? `<div class="empty">${esc(error)}</div>` : !rows?.length ? '<div class="empty">아직 기록이 없어요.</div>'
+            : rows.map((r, i) => `<div class="row${r.me ? ' me' : ''}"><span>${i + 1}</span><span>${esc(r.initials)}${r.me ? ' (나)' : ''}</span><span>${Number(r.score) || 0}</span></div>`).join('');
+    }
+    $('open-board').onclick = () => {
+        $('board').classList.add('show');
+        $('rows').innerHTML = `<div class="empty">${linked ? '불러오는 중…' : '전자 교재에서 열면 랭킹을 볼 수 있어요.'}</div>`;
+        if (linked) send({ action: 'leaderboard' });
+    };
+    $('close-board').onclick = () => $('board').classList.remove('show');
+    $('board').onclick = (e) => { if (e.target === $('board')) $('board').classList.remove('show'); };
+
+    // ---------- 소리 ----------
+    let ac = null, bus = null, playing = null;
+    function stopSound() {
+        if (!playing) return;
+        const p = playing; playing = null;
+        clearTimeout(p.timer);
+        p.bus.gain.cancelScheduledValues(ac.currentTime); p.bus.gain.setTargetAtTime(0, ac.currentTime, 0.01);
+        for (const o of p.oscs) { try { o.stop(ac.currentTime + 0.08); } catch (e) {} }
+        p.btn.classList.remove('on'); p.btn.textContent = p.label;
+    }
+    function note(t, sec, out, oscs) {
+        const f = 261.626, g = ac.createGain(), lp = ac.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 2.5, t + 0.35);
+        // 쉼표와 음의 길이가 귀에 들리도록, 적힌 길이만큼 울리고 바로 끊는다
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.012); g.gain.setTargetAtTime(0.17, t + 0.012, 0.12);
+        g.gain.setTargetAtTime(0, t + sec * 0.9, 0.025);
+        lp.connect(g); g.connect(out);
+        for (const [mul, vol, type] of [[1, 1, 'triangle'], [2.001, 0.4, 'sine'], [3.002, 0.15, 'sine'], [4.001, 0.05, 'sine']]) {
+            const o = ac.createOscillator(), v = ac.createGain();
+            o.type = type; o.frequency.value = f * mul; v.gain.value = vol;
+            o.connect(v); v.connect(lp); o.start(t); o.stop(t + sec + 0.2); oscs.push(o);
+        }
+    }
+    function tick(t, accent, out, oscs) {
+        const o = ac.createOscillator(), g = ac.createGain(), bp = ac.createBiquadFilter(), f = accent ? 1000 : 800;
+        o.type = 'square'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f / 4, t + 0.03);
+        bp.type = 'bandpass'; bp.frequency.value = accent ? 1200 : 900; bp.Q.value = 3;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.002); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+        o.connect(bp); bp.connect(g); g.connect(out); o.start(t); o.stop(t + 0.06); oscs.push(o);
+    }
+    function play(text, btn) {
+        const again = playing?.btn === btn;
+        stopSound();
+        if (again) return;   // 듣는 중에 다시 누르면 멈춘다
+        if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (ac.state !== 'running') ac.resume();
+        const beat = 60 / Number($('bpm').value), t0 = ac.currentTime + 0.08, oscs = [];
+        bus = ac.createGain(); bus.gain.value = 0.9; bus.connect(ac.destination);
+        for (let i = 0; i < 4; i++) tick(t0 + i * beat, i === 0, bus, oscs);
+        for (const s of toSounds(text)) note(t0 + s.at * beat / 4, s.len * beat / 4, bus, oscs);
+        playing = { btn, oscs, bus, label: '▶ 다시 듣기', timer: setTimeout(stopSound, (4 * beat + 0.2) * 1000) };
+        btn.classList.add('on'); btn.textContent = '■ 멈추기';
+    }
+
+    // ---------- 악보 ----------
+    async function draw(el, text) {
+        el.innerHTML = '';
+        const box = document.createElement('div');
+        box.style.cssText = 'position:absolute;left:-9999px;top:0;width:900px';
+        document.body.appendChild(box);
+        try {
+            const o = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawingParameters: 'compacttight', drawTitle: false, drawPartNames: false, drawMeasureNumbers: false });
+            await o.load(toXml(text)); o.render();
+            const svg = box.querySelector('svg'), bb = svg.getBBox();
+            // 그려진 부분만 남겨서 칸에 꽉 차게 맞춘다
+            svg.setAttribute('viewBox', `${bb.x - 6} ${bb.y - 4} ${bb.width + 12} ${bb.height + 8}`);
+            svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style');
+            svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+            el.appendChild(svg);
+        } catch (e) { el.textContent = '악보를 그리지 못했어요.'; console.warn(e); }
+        box.remove();
+    }
+
+    // ---------- 진행 ----------
+    let level = Number(saved('rm-level', '4')), problem = null, answered = false, timer = 0, turn = 0, lastAnswer = '';
+    if (!ITEMS[level]) level = 4;
+    const say = (text, cls = '') => { $('message').className = `card message ${cls}`; $('message').textContent = text; };
+
+    async function next() {
+        clearTimeout(timer); stopSound();
+        const my = ++turn;
+        const item = adaptive.pick(ITEMS[level]);
+        for (let i = 0; i < 20; i++) { problem = makeProblem(item); if (problem.answer !== lastAnswer) break; }   // 직전과 똑같은 마디는 다시 만든다
+        lastAnswer = problem.answer;
+        answered = false;
+        document.querySelectorAll('#levels button').forEach(b => b.classList.toggle('on', Number(b.dataset.level) === level));
+        say(`보기를 들어 보고, 악보와 같은 리듬을 고르세요. (+${POINTS[level]}점)`);
+        $('options').replaceChildren(...problem.options.map((text, i) => {
+            const row = document.createElement('div'); row.className = 'card opt';
+            row.innerHTML = `<span class="num">${i + 1}</span><button class="play">▶ 듣기</button><div class="sheet"></div><button class="choose">선택</button>`;
+            const btn = row.querySelector('.play');
+            btn.onclick = () => play(text, btn);
+            row.querySelector('.choose').onclick = () => answer(i, my);
+            return row;
+        }));
+        await draw($('question'), problem.answer);
+    }
+
+    async function answer(i, my) {
+        if (answered || my !== turn) return;
+        answered = true; stopSound();
+        const ok = i === problem.correct, p = problem;
+        adaptive.record(p.item.key, ok);
+        [...$('options').children].forEach((row, k) => {
+            const tag = document.createElement('span'); tag.className = 'tag';
+            if (k === p.correct) { row.classList.add('right'); tag.textContent = '정답'; }
+            else if (k === i) { row.classList.add('wrong'); tag.textContent = '내가 고른 답'; }
+            row.querySelector('.choose').replaceWith(tag);
+        });
+        const sheetOf = (k) => $('options').children[k].querySelector('.sheet');
+        if (ok) {
+            const pts = POINTS[level];
+            say(`정답이에요! (+${pts}점)`, 'good');
+            setScore(score + pts);
+            if (host) send({ action: 'add', points: pts });
+            draw(sheetOf(i), p.options[i]);
+            timer = setTimeout(() => { if (my === turn) next(); }, 1800);
+            return;
+        }
+        // 틀리면 모든 보기의 악보를 보여 주어, 다시 들으면서 견주어 볼 수 있게 한다
+        say('아쉬워요. 악보를 보면서 다시 들어 보세요.', 'bad');
+        const btn = document.createElement('button'); btn.className = 'next'; btn.textContent = '다음 문제'; btn.onclick = next;
+        $('message').appendChild(btn);
+        for (const k of [p.correct, i, ...p.options.keys()].filter((v, n, a) => a.indexOf(v) === n)) {
+            if (my !== turn) return;
+            await draw(sheetOf(k), p.options[k]);
+        }
+    }
+
+    function begin() { if (begun) return; begun = true; next(); }
+    $('levels').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; level = Number(b.dataset.level); save('rm-level', level); if (begun) next(); };
+    $('bpm').value = saved('rm-bpm', '84'); if (!$('bpm').value) $('bpm').value = '84';
+    $('bpm').onchange = () => { save('rm-bpm', $('bpm').value); stopSound(); };
+    $('skip').onclick = () => { if (begun) next(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); });
+
+    // 전자 교재 안에서는 학생 기록이 도착한 뒤에 첫 문제를 낸다 (늦어지면 4초 뒤에 그냥 시작)
+    if (host) { send({ action: 'ready' }); setTimeout(begin, 4000); } else begin();
+</script>
+</body>
+</html>
