@@ -878,6 +878,7 @@
             const head = noteWrap.querySelector('.note-head');
             const acc = noteWrap.querySelector('.accidental');
             const strInd = noteWrap.querySelector('.string-indicator, .open-zero');
+            staffNotesAreaEl.querySelectorAll(`.ledger-line[data-note="${index}"]`).forEach(el => el.remove());   // 덧줄도 음표와 함께 없앤다
             staffNotesAreaEl.querySelectorAll(`[data-end="${index}"]`).forEach(el => el.remove());   // 그 줄의 마지막 음까지 맞히면 줄번호도 지운다
             if(head) head.style.visibility = 'hidden';
             if(acc) acc.style.visibility = 'hidden';
@@ -1058,10 +1059,10 @@
 
             let ledgerHtml = '';
             if (y >= 75) {
-                for (let l = 75; l <= y + 1; l += 15) { ledgerHtml += `<div class="ledger-line" style="top: ${l}px; left: ${hPos};"></div>`; }
+                for (let l = 75; l <= y + 1; l += 15) { ledgerHtml += `<div class="ledger-line" data-note="${index}" style="top: ${l}px; left: ${hPos};"></div>`; }
             }
             if (y <= -15) {
-                for (let l = -15; l >= y - 1; l -= 15) { ledgerHtml += `<div class="ledger-line" style="top: ${l}px; left: ${hPos};"></div>`; }
+                for (let l = -15; l >= y - 1; l -= 15) { ledgerHtml += `<div class="ledger-line" data-note="${index}" style="top: ${l}px; left: ${hPos};"></div>`; }
             }
 
             let stringNumHtml = '';
