@@ -224,8 +224,8 @@
     .open-zero { position: absolute; left: -28px; top: -7px; width: 10px; height: 14px; line-height: 14px; text-align: center; font-size: 15px; font-weight: 800; color: var(--ink); background: #fff; }
     .string-mark { position: absolute; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff;
         display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; line-height: 1; color: var(--ink); z-index: 4; }
-    .string-line { position: absolute; height: 7px; box-sizing: border-box; border-top: 1.5px dashed var(--ink); border-right: 1.5px solid var(--ink); z-index: 3; }
-    .string-line.below { margin-top: -7px; border-top: 0; border-bottom: 1.5px dashed var(--ink); }
+    .string-line { position: absolute; height: 0; border-top: 1.5px dashed var(--ink); z-index: 3; }
+    .key-sig { position: absolute; overflow: visible; fill: none; stroke: var(--ink); z-index: 3; }
     @media (max-width: 600px) { .open-zero { left: -20px; width: 9px; font-size: 13px; } }
     .guitar-area-wrapper { background: var(--stage); border: 1px solid var(--line); border-radius: 22px; }
     .guitar-area-wrapper::-webkit-scrollbar-thumb { background: var(--line-2); }
@@ -723,7 +723,7 @@
 
     // === 멜로디: 쓰는 프렛의 범위와 음의 개수로 단계를 나눈다 (멜로디 자체는 매번 새로 만든다) ===
     const MELODY_LEVELS = [];
-    for (const cap of [3, 7, 13]) for (let n = 2; n <= 8; n++) MELODY_LEVELS.push({ cap, n, key: `m:${cap}-${n}`, diff: cap + n * 0.6 });
+    for (const cap of [3, 7, 13]) for (let n = 2; n <= 8; n++) MELODY_LEVELS.push({ cap, n, key: `m:${cap}-${n}`, diff: n + { 3: 0, 7: 1.5, 13: 3 }[cap] });   // 음이 적은 문제부터, 높은 자리도 일찍 섞어서
 
     // === 출제: 난이도 + 실력 + 망각 곡선 (games/adaptive.js) ===
     const { record, pick: pickAdaptive } = adaptive;
@@ -738,7 +738,71 @@
         c.diff = Math.max(...pressed.map(n => n.f)) + pressed.length * 0.5 + rank * (k === 'applied' ? 0.25 : 0.1) + (k === 'barre' && rank > 4 ? 4 : 0);
     }
 
-    const C_MAJOR_SCALE_PITCHES = [40,41,43,45,47,48,50,52,53,55,57,59,60,62,64,65,67,69,71,72,74,76,77];
+// === 멜로디 만들기: 한 조성의 음계 안에서, 한 포지션에서 칠 수 있는 자리로 ===
+    // sig: 조표의 개수 (올림표는 +, 내림표는 -). from: 이 조가 나오기 시작하는 단계
+    const MELODY_KEYS = [
+        { name: '다장조(C)', tonic: 0, sig: 0, from: 3 }, { name: '가단조(Am)', tonic: 9, sig: 0, from: 3, minor: true },
+        { name: '사장조(G)', tonic: 7, sig: 1, from: 3 }, { name: '마단조(Em)', tonic: 4, sig: 1, from: 3, minor: true },
+        { name: '바장조(F)', tonic: 5, sig: -1, from: 7 }, { name: '라단조(Dm)', tonic: 2, sig: -1, from: 7, minor: true },
+        { name: '라장조(D)', tonic: 2, sig: 2, from: 7 }, { name: '나단조(Bm)', tonic: 11, sig: 2, from: 13, minor: true },
+        { name: '가장조(A)', tonic: 9, sig: 3, from: 13 },
+    ];
+    for (const k of MELODY_KEYS) {
+        const changed = k.sig >= 0 ? 'FCGDAEB'.slice(0, k.sig) : 'BEADGCF'.slice(0, -k.sig), alt = Math.sign(k.sig);
+        k.letters = {};   // 음높이 → 글자와 임시표. 조표에 들어 있으므로 음표 옆에는 임시표를 적지 않는다
+        for (const l of LETTERS) { const a = changed.includes(l) ? alt : 0; k.letters[(LETTER_PC[l] + a + 12) % 12] = { l, a }; }
+        const order = Object.keys(k.letters).map(Number).sort((a, b) => (a - k.tonic + 12) % 12 - (b - k.tonic + 12) % 12);
+        k.degree = Object.fromEntries(order.map((pc, i) => [pc, i]));   // 0 = 으뜸음
+    }
+    function noteInKey(midi, key) {
+        const { l, a } = key.letters[midi % 12];
+        const step = stepBase[l] + (Math.floor((midi - a) / 12) - 4) * 7;
+        return { midi, noteName: l + (a > 0 ? '#' : a < 0 ? '♭' : ''), acc: '', y: 75 - step * 7.5 };
+    }
+    const randOf = (a) => a[Math.floor(Math.random() * a.length)];
+
+    // 손의 자리(포지션)를 정한다. 단계가 높을수록 높은 자리가 자주 나온다
+    function pickWindow(cap, [lo, hi]) {
+        const first = Math.max(lo, cap === 13 ? 5 : 2), last = Math.min(hi, cap === 13 ? 15 : Math.max(cap + 1, lo + 4)) - 4;
+        const high = cap > 3 && last >= first;
+        if (high && (lo > 0 || Math.random() < 0.8)) { const p = first + Math.floor(Math.random() * (last - first + 1)); return [p, p + 4]; }
+        return [0, 4];
+    }
+    function makeMelody(n, cap, range) {
+        for (let attempt = 0; attempt < 300; attempt++) {
+            const key = randOf(MELODY_KEYS.filter(k => k.from <= cap)), [lo, hi] = pickWindow(cap, range);
+            const place = {};   // 음마다 이 포지션에서 짚을 자리 하나
+            for (let s = 1; s <= 6; s++) for (let f = lo; f <= hi; f++) {
+                const midi = stringBaseMidi[s] + f;
+                if (midi > 77 || !(midi % 12 in key.degree)) continue;
+                if (!place[midi] || f < place[midi].f) place[midi] = { s, f };
+            }
+            const ladder = Object.keys(place).map(Number).sort((a, b) => a - b), deg = i => key.degree[ladder[i] % 12], chordTone = i => [0, 2, 4].includes(deg(i));
+            // 으뜸음에서 끝나게 뒤에서부터 만든다. 대부분 옆 음으로 움직이고, 뛸 때는 으뜸화음의 음끼리 뛴 뒤 반대로 돌아온다
+            const seq = [randOf(ladder.map((_, i) => i).filter(i => deg(i) === 0))];
+            let back = 0;
+            while (seq.length < n) {
+                const cur = seq[seq.length - 1], opts = [];
+                for (let d = -4; d <= 4; d++) {
+                    const to = cur + d, size = Math.abs(d);
+                    if (!d || to < 0 || to >= ladder.length || (back && Math.sign(d) !== back)) continue;
+                    const semis = Math.abs(ladder[to] - ladder[cur]);
+                    if (semis === 6 || semis > 9 || (size > 2 && !(chordTone(to) && chordTone(cur)))) continue;
+                    if (back && size > 2) continue;
+                    if (seq.length === 1 && ((key.minor && deg(to) === 6) || (size > 1 && deg(to) !== 4 && deg(to) !== 2))) continue;   // 끝맺음: 옆 음이나 화음의 음에서 으뜸음으로
+                    if (seq.length > 2 && to === seq[seq.length - 2] && cur === seq[seq.length - 3]) continue;   // 두 음만 오가지 않게
+                    if (Math.max(...seq, to) - Math.min(...seq, to) > 8) continue;
+                    for (let w = [0, 12, 4, 2, 2][size]; w > 0; w--) opts.push(d);
+                }
+                if (!opts.length) break;
+                const d = randOf(opts);
+                back = Math.abs(d) > 2 ? -Math.sign(d) : 0;
+                seq.push(cur + d);
+            }
+            if (seq.length < n || (n > 2 && !chordTone(seq[n - 1]))) continue;   // 첫 음은 으뜸화음의 음
+            return { key, notes: seq.reverse().map(i => ({ string: place[ladder[i]].s, fret: place[ladder[i]].f, info: noteInKey(ladder[i], key), solved: false, isStrictString: false })) };
+        }
+    }
 
     let currentProblem = [];
     let isProcessing = false;
@@ -752,6 +816,7 @@
     let currentSpot = null;       // 음이름 맞히기 문제의 자리
     let currentKey = '';          // 실력 기록에 쓰는 문제 이름
     let lastMelody = '';
+    let melodyKey = null;         // 멜로디 문제의 조
     const quizToggleEl = document.getElementById('opt-name-quiz');
     try { quizToggleEl.checked = localStorage.getItem('tm-name-quiz') === '1'; } catch (e) {}
     quizToggleEl.addEventListener('change', () => {
@@ -902,6 +967,7 @@
         currentChord = null;
         currentChordSetKey = '';
         currentSpot = null;
+        melodyKey = null;
         currentKey = '';
         document.body.classList.toggle('note-mode', modeValue === 'note');
         document.body.classList.toggle('no-name-quiz', !chordSet);
@@ -918,29 +984,15 @@
             const caps = [3, 7, 13].filter((c, i, a) => c > range[0] + 1 && !(i > 0 && a[i - 1] >= range[1]));
             const level = pickAdaptive(MELODY_LEVELS.filter(m => caps.includes(m.cap)), m => m.key);
             currentKey = level.key;
-            const top = Math.min(level.cap, range[1]);
             const noteCount = level.n;
-            do {
-            targets = [];
-            for (let i = 0; i < noteCount; i++) {
-                let randMidi;
-                let bestPos = null;
-                let attemptsInner = 0;
-                while(!bestPos && attemptsInner < 100) {
-                    attemptsInner++;
-                    randMidi = C_MAJOR_SCALE_PITCHES[Math.floor(Math.random() * C_MAJOR_SCALE_PITCHES.length)];
-                    for (let s = 1; s <= 6; s++) {
-                        let f = randMidi - stringBaseMidi[s];
-                        if (f >= range[0] && f <= top) { bestPos = { s, f }; break; }
-                    }
-                }
-                if (!bestPos) bestPos = {s: 1, f: 0}; 
-                targets.push({ string: bestPos.s, fret: bestPos.f, info: getNoteInfo(stringBaseMidi[bestPos.s] + bestPos.f), solved: false, isStrictString: false });
-            }
-            problemTitle = `멜로디 연습 (${noteCount}음)`;
+            const idOf = m => m.notes.map(t => `${t.string}-${t.fret}`).join();
+            let melody;
+            do melody = makeMelody(noteCount, level.cap, range); while (idOf(melody) === lastMelody);   // 직전과 똑같은 멜로디는 다시 만든다
+            targets = melody.notes;
+            melodyKey = melody.key;
+            problemTitle = `${melodyKey.name} 멜로디 (${noteCount}음)`;
             currentProblemPoints = noteCount * 10;
-            } while (targets.map(t => t.info.midi).join() === lastMelody);   // 직전과 똑같은 멜로디는 다시 만든다
-            lastMelody = targets.map(t => t.info.midi).join();
+            lastMelody = idOf(melody);
         } else if (chordSet) {
             // 기본 코드는 개방현을 쓰는 1~4프렛 코드라 프렛 범위와 상관없이 낸다
             const inRange = c => c.notes.every(n => (n.f === 0 && range[0] === 0) || (n.f >= range[0] && n.f <= range[1]));
@@ -971,10 +1023,22 @@
         for (let s = 1; s <= 6; s++) { const f = midi - stringBaseMidi[s]; if (f >= 0 && f <= TOTAL_FRETS) n++; }
         return n > 1;
     }
-    const melodyPct = (i) => 10 + i * (80 / currentProblem.length);
+    // 음표의 가로 자리. 조표가 있으면 그만큼 오른쪽에서 시작한다
+    function melodyX(i, dx = 0) {
+        const pct = 10 + i * (80 / currentProblem.length), sig = melodyKey ? Math.abs(melodyKey.sig) : 0;
+        return `calc(${pct}% + ${(sig ? sig * 10 + 4 : 0) * (1 - pct / 100) + dx}px)`;
+    }
+    // 조표: 올림표는 파·도·솔, 내림표는 시·미 자리에 차례로 적는다
+    function keySignatureHtml() {
+        if (!melodyKey || !melodyKey.sig) return '';
+        const sharp = melodyKey.sig > 0;
+        return (sharp ? [0, 22.5, -7.5, 15] : [30, 7.5]).slice(0, Math.abs(melodyKey.sig)).map((y, i) => sharp
+            ? `<svg class="key-sig" width="10" height="22" style="left:${13 + i * 10}px; top:${y - 11 + 1}px"><path stroke-width="1.4" d="M3 3v18M7 1v18"/><path stroke-width="2.8" d="M.5 9.2l9-3M.5 15.8l9-3"/></svg>`
+            : `<svg class="key-sig" width="9" height="22" style="left:${17 + i * 10}px; top:${y - 14 + 1}px"><path stroke-width="1.5" d="M1 0v19.5"/><path stroke-width="2" d="M1 11.5C3.5 8.8 7.6 9 7.4 12.2 7.2 15 3.8 17.4 1 19.4"/></svg>`).join('');
+    }
 
     // 클래식 기타 악보처럼 줄번호를 오선 밖에 음표와 세로로 맞춰 적는다. 뒤의 음들도 같은 줄이면 점선으로 마지막 음까지 잇는다.
-    // 개방현은 0으로 알 수 있으니 줄번호를 새로 적지 않는다.
+    // 개방현은 0으로 알 수 있으니 줄번호도 점선도 쓰지 않는다.
     function stringMarksHtml() {
         const ys = currentProblem.map(t => t.info.y), top = Math.min(...ys), bottom = Math.max(...ys);
         const below = top < -31;   // 음이 너무 높아 위에 자리가 없으면 아래에 적는다
@@ -984,10 +1048,10 @@
             const t = currentProblem[i];
             if (t.fret === 0 || !hasOtherPlace(t.info.midi)) continue;
             let end = i;
-            while (end + 1 < currentProblem.length && currentProblem[end + 1].string === t.string) end++;
+            while (end + 1 < currentProblem.length && currentProblem[end + 1].string === t.string && currentProblem[end + 1].fret > 0) end++;
             if (currentProblem.slice(i, end + 1).some(x => !x.solved)) {
-                html += `<div class="string-mark" data-end="${end}" style="top:${y}px; left:${melodyPct(i)}%;">${t.string}</div>`;
-                if (end > i) html += `<div class="string-line${below ? ' below' : ''}" data-end="${end}" style="top:${y}px; left:calc(${melodyPct(i)}% + 13px); width:calc(${melodyPct(end) - melodyPct(i)}% - 7px);"></div>`;
+                html += `<div class="string-mark" data-end="${end}" style="top:${y}px; left:${melodyX(i)};">${t.string}</div>`;
+                if (end > i) html += `<div class="string-line" data-end="${end}" style="top:${y - 0.75}px; left:${melodyX(i, 13)}; right:calc(100% - ${melodyX(end, 9)});"></div>`;
             }
             i = end;
         }
@@ -1010,7 +1074,7 @@
             const prev = currentProblem[index - 1];
             target.shifted = !isMelodyMode && !!prev && Math.abs(prev.info.y - y) < 8 && !prev.shifted;
             if (isMelodyMode) {
-                hPos = `${melodyPct(index)}%`;
+                hPos = melodyX(index);
                 if (target.solved) return;   // 이미 맞힌 음은 다시 그리지 않는다
             }
 
@@ -1045,6 +1109,7 @@
             let tabHtml = `<div class="tab-number" id="tab-${index}" style="top: ${tabY}px; left: ${hPos};">${target.fret}</div>`;
             tabNumbersAreaEl.innerHTML += tabHtml;
         });
+        if (isMelodyMode) staffNotesAreaEl.innerHTML += keySignatureHtml();
         if (isMelodyMode && isTabHidden) staffNotesAreaEl.innerHTML += stringMarksHtml();
     }
 
