@@ -968,7 +968,7 @@
             do melody = makeMelody(noteCount, level.cap, range); while (idOf(melody) === lastMelody);   // 직전과 똑같은 멜로디는 다시 만든다
             targets = melody.notes;
             melodyKey = melody.key;
-            problemTitle = `${melodyKey.name} 멜로디 (${noteCount}음)`;
+            problemTitle = `멜로디 연습 (${noteCount}음)`;
             currentProblemPoints = noteCount * 10;
             lastMelody = idOf(melody);
         } else if (chordSet) {
