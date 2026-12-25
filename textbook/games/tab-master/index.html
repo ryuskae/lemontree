@@ -221,7 +221,8 @@
     .tab-chord-name { color: var(--ink-2); text-shadow: none; }
     .note-wrapper.playing .note-head { background-color: var(--yellow-strong); box-shadow: none; }
     /* 타브 악보를 숨긴 멜로디: 개방현 0, 줄번호(원숫자)와 점선 */
-    .open-zero { position: absolute; left: -28px; top: -7px; width: 10px; height: 14px; line-height: 14px; text-align: center; font-size: 15px; font-weight: 800; color: var(--ink); background: #fff; }
+    .open-zero { position: absolute; left: -28px; top: -7px; width: 10px; height: 14px; line-height: 14px; text-align: center; font-size: 15px; font-weight: 800; color: var(--ink); }
+    .open-zero.on-line { margin-top: -7px; }   /* 오선의 선 위에 있는 음: 선이 0을 가로지르지 않게 바로 위 칸에 적는다 */
     .string-mark { position: absolute; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff;
         display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; line-height: 1; color: var(--ink); z-index: 4; }
     .string-line { position: absolute; height: 0; border-top: 1.5px dashed var(--ink); z-index: 3; }
@@ -1067,7 +1068,7 @@
 
             let stringNumHtml = '';
             if (isTabHidden && isMelodyMode) {
-                if (target.fret === 0) stringNumHtml = '<div class="open-zero">0</div>';
+                if (target.fret === 0) stringNumHtml = `<div class="open-zero ${y >= 0 && y <= 60 && y % 15 === 0 ? 'on-line' : ''}">0</div>`;
             } else if (isTabHidden && target.open) {
                 stringNumHtml = `<div class="string-indicator">0</div>`;   // 개방현 표시
             } else if (isTabHidden && target.isStrictString) {
