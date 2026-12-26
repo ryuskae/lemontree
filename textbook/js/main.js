@@ -422,7 +422,9 @@ async function viewGame({ game, sid, role }) {
   const st = preview ? { name: '선생님' } : await store.getStudent(sid).catch(() => null);
   if (!st) return nav(home);
   const initials = nameInitials(st.name);
-  const frame = h('iframe', { class: 'game-frame', src: g.src, title: g.title, allow: g.mic ? 'microphone; autoplay' : 'autoplay; fullscreen' });
+  // 다른 저장소에 있는 튜너는 브라우저가 10분 동안 예전 화면을 묵혀 두므로, 열 때마다 주소 끝을 바꿔 새로 받는다
+  const src = g.src.startsWith('http') ? `${g.src}?t=${Date.now()}` : g.src;
+  const frame = h('iframe', { class: 'game-frame', src, title: g.title, allow: g.mic ? 'microphone; autoplay' : 'autoplay; fullscreen' });
   watchFrameActivity(frame);
   let score = null;
   let skillReady = false, skillData = null, skillTimer = 0;
