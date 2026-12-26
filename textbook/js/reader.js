@@ -9,6 +9,21 @@ import { resolveBookmark, makeBookmark, sortToc, tocEntryFor, songAt, lastSpot }
 const pdfjsLib = window.pdfjsLib;
 if (pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
 
+// 안드로이드 태블릿에서는 사진으로 된 악보(JPEG)가 통째로 빠지고 흰 쪽만 보일 때가 있다.
+// 그래픽 칩에 그림을 맡기는 방식의 문제라서, 애플 기기가 아니면 그래픽 칩을 쓰지 않고 그린다.
+// (안드로이드 크롬은 태블릿에서 컴퓨터인 척하기도 하므로 '안드로이드'라는 이름으로 구별하지 않는다)
+const SAFE_DRAW = !/Apple/.test(navigator.vendor || '');
+const CTX = SAFE_DRAW ? { alpha: false, willReadFrequently: true } : { alpha: false };
+class SafeCanvasFactory {
+  create(width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    return { canvas, context: canvas.getContext('2d', { willReadFrequently: true }) };
+  }
+  reset(cc, width, height) { cc.canvas.width = width; cc.canvas.height = height; }
+  destroy(cc) { cc.canvas.width = 0; cc.canvas.height = 0; cc.canvas = null; cc.context = null; }
+}
+
 const VIEW_KEY = 'lt-view';
 const getViewPref = () => { try { return localStorage.getItem(VIEW_KEY) || ''; } catch { return ''; } };
 const setViewPref = (v) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* 무시 */ } };
@@ -119,6 +134,7 @@ export async function openReader(root, opts) {
       // vendor/pdfjs/vendor/pdfjs/cmaps/…를 찾다가 실패하면, 그 글꼴(예: 굿노트 PDF의 한글)이 통째로 안 보인다.
       cMapUrl: new URL('vendor/pdfjs/cmaps/', location.href).href, cMapPacked: true,
       standardFontDataUrl: new URL('vendor/pdfjs/standard_fonts/', location.href).href,
+      ...(SAFE_DRAW ? { isOffscreenCanvasSupported: false, canvasFactory: new SafeCanvasFactory() } : {}),
     }).promise;
     pdfDoc = pdf;
   } catch (e) {
@@ -323,6 +339,20 @@ export async function openReader(root, opts) {
   // 바탕 그림: 화면에 맞춘 크기 × 확대 배율. 확대했을 때는 메모리를 아끼려고 조금 낮은 해상도로 그리고,
   // 보이는 부분은 아래 '선명한 덧그림'이 원래 해상도로 다시 그린다.
   const DPR = () => Math.min(window.devicePixelRatio || 1, 3);
+  // 쪽마다 풀어 둔 그림(사진 악보는 한 쪽에 15MB)을 보지 않는 쪽부터 버린다. 그대로 쌓이면 태블릿의 메모리가 모자라 그림이 빠진다
+  const opened = new Map();   // 쪽 번호 → pdf.js의 쪽
+  function releasePages(keep) {
+    for (const [p, pg] of opened) if (!keep.includes(p) && pg.cleanup()) opened.delete(p);
+  }
+  // 그림이 있는 쪽인데 온통 하얗게 나왔는지 (줄여서 살펴본다)
+  async function lostImage(pg, c) {
+    const t = document.createElement('canvas'); t.width = t.height = 48;
+    const x = t.getContext('2d', { willReadFrequently: true });
+    x.drawImage(c, 0, 0, 48, 48);
+    if (x.getImageData(0, 0, 48, 48).data.some((v) => v < 250)) return false;
+    const O = pdfjsLib.OPS, list = await pg.getOperatorList();
+    return list.fnArray.some((f) => f === O.paintImageXObject || f === O.paintInlineImageXObject || f === O.paintImageMaskXObject || f === O.paintJpegXObject);
+  }
   async function renderPage(p, boxW, boxH, z) {
     const key = `${p}@${boxW}x${boxH}@${z}`;
     if (cache.has(key)) { const job = cache.get(key); cache.delete(key); cache.set(key, job); return job; }
@@ -338,13 +368,22 @@ export async function openReader(root, opts) {
       c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
       c.style.width = Math.floor(cssW) + 'px';
       c.style.height = Math.floor(cssH) + 'px';
-      await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp }).promise;
+      opened.set(p, pg);
+      const ctx = c.getContext('2d', CTX);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      for (let i = 0; i < 2 && await lostImage(pg, c); i++) {   // 그림이 빠졌으면 그 쪽을 비우고 다시 그린다
+        pg.cleanup();
+        await new Promise((ok) => setTimeout(ok, 150));
+        await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      }
+      if (z === 1 && !visible(page).includes(p)) releasePages(visible(page));   // 미리 그려 둔 쪽은 완성된 그림만 남긴다
       c._meta = { pg, scale, cssW: Math.floor(cssW), cssH: Math.floor(cssH) };
       return c;
     })();
     cache.set(key, job);
+    job.catch(() => { if (cache.get(key) === job) cache.delete(key); });   // 실패한 쪽은 다음에 다시 그린다
     // 오래된 그림은 지운다 (아이패드는 캔버스 크기를 0으로 해야 메모리를 돌려준다)
-    while (cache.size > 12) {
+    while (cache.size > 8) {
       const oldKey = cache.keys().next().value;
       const old = cache.get(oldKey); cache.delete(oldKey);
       old.then((c) => { if (!c.isConnected) { c.width = 0; c.height = 0; } }).catch(() => {});
@@ -385,7 +424,7 @@ export async function openReader(root, opts) {
       c.width = Math.round(w * dpr); c.height = Math.round(hgt * dpr);
       Object.assign(c.style, { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: hgt + 'px' });
       const vp = meta.pg.getViewport({ scale: meta.scale * dpr });
-      const task = meta.pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, transform: [1, 0, 0, 1, -x0 * dpr, -y0 * dpr] });
+      const task = meta.pg.render({ canvasContext: c.getContext('2d', CTX), viewport: vp, transform: [1, 0, 0, 1, -x0 * dpr, -y0 * dpr] });
       detailTasks.push(task);
       try { await task.promise; } catch { c.width = 0; c.height = 0; return; }
       if (my !== detailToken || !box.isConnected) { c.width = 0; c.height = 0; return; }
@@ -419,8 +458,14 @@ export async function openReader(root, opts) {
     paintArtist();
     track(pages);
     let canvases;
-    try { canvases = await Promise.all(pages.map((p) => renderPage(p, bw0, bh0, zoom))); } catch { return; }
+    try { canvases = await Promise.all(pages.map((p) => renderPage(p, bw0, bh0, zoom))); } catch {
+      // 한 번 더 그려 보고, 그래도 안 되면 알린다
+      if (my !== token) return;
+      releasePages([]);
+      try { canvases = await Promise.all(pages.map((p) => renderPage(p, bw0, bh0, zoom))); } catch { if (my === token) toast('이 쪽을 그리지 못했습니다. 다시 넘겨 보세요.'); return; }
+    }
     if (my !== token) return;
+    releasePages(pages);
     const prevTop = stage.scrollTop;
     const viaDrag = dragTurn; dragTurn = false;
     settleTurn();
